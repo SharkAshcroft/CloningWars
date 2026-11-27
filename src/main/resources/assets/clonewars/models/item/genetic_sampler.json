@@ -1,0 +1,14 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "clonewars:item/genetic_sampler"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "clonewars:filled": 1
+   },
+   "model": "clonewars:item/genetic_sampler_filled"
+  }
+ ]
+}

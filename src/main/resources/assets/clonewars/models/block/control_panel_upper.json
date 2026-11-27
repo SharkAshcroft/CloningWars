@@ -1,0 +1,79 @@
+{
+ "textures": {
+  "front": "clonewars:block/control_panel_front",
+  "side": "clonewars:block/lab_metal",
+  "top": "clonewars:block/lab_metal_dark",
+  "screen": "clonewars:block/control_panel_screen",
+  "particle": "clonewars:block/lab_metal"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    6
+   ],
+   "to": [
+    16,
+    15,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      15
+     ],
+     "texture": "#screen"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      10,
+      15
+     ],
+     "texture": "#side"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      15
+     ],
+     "texture": "#side"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      10,
+      15
+     ],
+     "texture": "#side"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      10
+     ],
+     "texture": "#top"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      10
+     ],
+     "texture": "#top"
+    }
+   }
+  }
+ ]
+}

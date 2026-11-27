@@ -1,0 +1,79 @@
+{
+ "render_type": "minecraft:translucent",
+ "textures": {
+  "metal": "clonewars:block/lab_metal",
+  "dark": "clonewars:block/lab_metal_dark",
+  "glass": "clonewars:block/tank_glass",
+  "fluid": "clonewars:block/tank_fluid",
+  "top": "clonewars:block/tank_top",
+  "particle": "clonewars:block/lab_metal"
+ },
+ "elements": [
+  {
+   "from": [
+    5,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    11
+   ],
+   "faces": {
+    "south": {
+     "texture": "#fluid"
+    },
+    "west": {
+     "texture": "#fluid"
+    }
+   }
+  },
+  {
+   "from": [
+    4.2,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    11.8
+   ],
+   "faces": {
+    "south": {
+     "texture": "#glass"
+    },
+    "west": {
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    0,
+    10
+   ],
+   "to": [
+    6,
+    16,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#metal"
+    },
+    "east": {
+     "texture": "#metal"
+    },
+    "south": {
+     "texture": "#metal"
+    },
+    "west": {
+     "texture": "#metal"
+    }
+   }
+  }
+ ]
+}

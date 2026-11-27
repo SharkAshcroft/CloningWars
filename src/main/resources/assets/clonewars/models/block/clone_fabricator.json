@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "side": "clonewars:block/clone_fabricator_side",
+  "top": "clonewars:block/clone_fabricator_top",
+  "bottom": "clonewars:block/lab_metal_dark"
+ }
+}

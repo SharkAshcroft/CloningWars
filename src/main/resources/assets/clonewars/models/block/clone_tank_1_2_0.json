@@ -1,0 +1,140 @@
+{
+ "render_type": "minecraft:translucent",
+ "textures": {
+  "metal": "clonewars:block/lab_metal",
+  "dark": "clonewars:block/lab_metal_dark",
+  "glass": "clonewars:block/tank_glass",
+  "fluid": "clonewars:block/tank_fluid",
+  "top": "clonewars:block/tank_top",
+  "particle": "clonewars:block/lab_metal"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    5
+   ],
+   "to": [
+    11,
+    8.6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fluid"
+    },
+    "east": {
+     "texture": "#fluid"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    4.2
+   ],
+   "to": [
+    11.8,
+    8.6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass"
+    },
+    "east": {
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    8.6,
+    3
+   ],
+   "to": [
+    13,
+    10.6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#metal"
+    },
+    "east": {
+     "texture": "#metal"
+    },
+    "up": {
+     "texture": "#metal"
+    },
+    "down": {
+     "texture": "#metal"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    10.6,
+    1
+   ],
+   "to": [
+    15,
+    13.6,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#dark"
+    },
+    "east": {
+     "texture": "#dark"
+    },
+    "up": {
+     "texture": "#top",
+     "uv": [
+      8.0,
+      0.5,
+      15.5,
+      8.0
+     ]
+    },
+    "down": {
+     "texture": "#dark"
+    }
+   }
+  },
+  {
+   "from": [
+    10,
+    0,
+    4
+   ],
+   "to": [
+    12,
+    8.6,
+    6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#metal"
+    },
+    "east": {
+     "texture": "#metal"
+    },
+    "south": {
+     "texture": "#metal"
+    },
+    "west": {
+     "texture": "#metal"
+    },
+    "up": {
+     "texture": "#metal"
+    }
+   }
+  }
+ ]
+}

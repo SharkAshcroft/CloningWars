@@ -1,0 +1,30 @@
+{
+ "type": "minecraft:block",
+ "pools": [
+  {
+   "rolls": 1.0,
+   "bonus_rolls": 0.0,
+   "conditions": [
+    {
+     "condition": "minecraft:survives_explosion"
+    }
+   ],
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "clonewars:control_panel",
+     "conditions": [
+      {
+       "condition": "minecraft:block_state_property",
+       "block": "clonewars:control_panel",
+       "properties": {
+        "half": "lower"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "random_sequence": "clonewars:blocks/control_panel"
+}

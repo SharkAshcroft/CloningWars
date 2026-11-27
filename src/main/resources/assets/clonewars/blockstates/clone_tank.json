@@ -1,0 +1,40 @@
+{
+ "variants": {
+  "px=0,py=0,pz=0": {
+   "model": "clonewars:block/clone_tank_0_0_0"
+  },
+  "px=0,py=0,pz=1": {
+   "model": "clonewars:block/clone_tank_0_0_1"
+  },
+  "px=0,py=1,pz=0": {
+   "model": "clonewars:block/clone_tank_0_1_0"
+  },
+  "px=0,py=1,pz=1": {
+   "model": "clonewars:block/clone_tank_0_1_1"
+  },
+  "px=0,py=2,pz=0": {
+   "model": "clonewars:block/clone_tank_0_2_0"
+  },
+  "px=0,py=2,pz=1": {
+   "model": "clonewars:block/clone_tank_0_2_1"
+  },
+  "px=1,py=0,pz=0": {
+   "model": "clonewars:block/clone_tank_1_0_0"
+  },
+  "px=1,py=0,pz=1": {
+   "model": "clonewars:block/clone_tank_1_0_1"
+  },
+  "px=1,py=1,pz=0": {
+   "model": "clonewars:block/clone_tank_1_1_0"
+  },
+  "px=1,py=1,pz=1": {
+   "model": "clonewars:block/clone_tank_1_1_1"
+  },
+  "px=1,py=2,pz=0": {
+   "model": "clonewars:block/clone_tank_1_2_0"
+  },
+  "px=1,py=2,pz=1": {
+   "model": "clonewars:block/clone_tank_1_2_1"
+  }
+ }
+}
