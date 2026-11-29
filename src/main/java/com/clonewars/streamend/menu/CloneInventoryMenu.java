@@ -16,20 +16,32 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.CraftingContainer;
+import java.util.Optional;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.ResultSlot;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A clone's inventory, laid out like the player's own: the four armor slots, the main hand and the off hand, then the clone's 27 backpack slots,
+ * A clone's inventory, laid out like the player's own: the four armor slots, the main hand and the off hand, then the clone's 36 inventory slots (hotbar row first),
  * then yours. Its health is sent along as data so the screen can show it. The armor and hand slots read and write the clone's real equipment,
  * so what is put there is what it wears and holds.
  *
- * <p>Slot order: 0 to 3 armor (head, chest, legs, feet), 4 main hand, 5 off hand, 6 to 32 backpack, 33 to 59 your inventory, 60 to 68 your hotbar.
+ * <p>Slot order: 0 to 3 armor (head, chest, legs, feet), 4 main hand, 5 off hand, 6 to 41 the clone's inventory, 42 to 68 your inventory, 69 to 77 your hotbar.
+ * The controller's view (remote) is the player's own inventory screen: 0 to 3 armor, 4 off hand, 5 crafting result, 6 to 9 the 2x2 grid, 10 to 36 the 27 main slots, 37 to 45 the hotbar.
  */
 public class CloneInventoryMenu extends AbstractContainerMenu {
-    public static final int BACKPACK_SIZE = 27;
+    public static final int BACKPACK_SIZE = CloneEntity.INVENTORY_SIZE;
     private static final EquipmentSlot[] EQUIPMENT = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
             EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
     private static final int BACKPACK_START = 6;
@@ -44,21 +56,27 @@ public class CloneInventoryMenu extends AbstractContainerMenu {
     public static final int OFF_HAND_Y = 62;
     public static final int BACKPACK_X = 8;
     public static final int BACKPACK_Y = 100;
-    public static final int PLAYER_Y = 170;
-    public static final int HOTBAR_Y = 228;
+    public static final int PLAYER_Y = 186;
+    public static final int HOTBAR_Y = 244;
 
-    // remote layout (a remote controller sees only the clone's inventory, set out like a player's: hotbar below two rows of backpack)
-    public static final int REMOTE_MAIN_Y = 108;
-    public static final int REMOTE_HOTBAR_Y = 148;
-    private static final int REMOTE_HOTBAR_START = 5;   // after the 4 armor slots and the off hand
-    private static final int REMOTE_MAIN_START = 14;
-    private static final int REMOTE_END = 32;
+    // remote layout (the controller sees the clone's inventory exactly as their own: armor, off hand, 2x2 crafting, 27 main slots, hotbar)
+    public static final int REMOTE_MAIN_Y = 84;
+    public static final int REMOTE_HOTBAR_Y = 142;
+    private static final int R_OFFHAND = 4;
+    private static final int R_RESULT = 5;
+    private static final int R_CRAFT = 6;
+    private static final int R_MAIN = 10;
+    private static final int R_HOTBAR = 37;
+    private static final int R_END = 46;
 
     @Nullable
     private final CloneEntity clone;
     private final int cloneId;
     private final ContainerData health;
     private final boolean remote;
+    private final Player viewer;
+    private final CraftingContainer craftSlots = new TransientCraftingContainer(this, 2, 2);
+    private final ResultContainer resultSlots = new ResultContainer();
 
     /** Server side. */
     public CloneInventoryMenu(int id, Inventory inventory, CloneEntity clone) {
@@ -79,25 +97,32 @@ public class CloneInventoryMenu extends AbstractContainerMenu {
         this.cloneId = cloneId;
         this.health = health;
         this.remote = remote;
+        this.viewer = inventory.player;
         checkContainerSize(backpack, BACKPACK_SIZE);
         checkContainerDataCount(health, 2);
 
         for (int i = 0; i < 4; i++) {
-            addSlot(new EquipmentSlotView(equipment, i, ARMOR_X, ARMOR_Y + i * 18));
+            addSlot(new EquipmentSlotView(equipment, i, ARMOR_X, (remote ? 8 : ARMOR_Y) + i * 18));
         }
         if (remote) {
-            // a remote controller sees only the clone, laid out like a player's inventory: off hand, hotbar (the selected slot IS its main hand), two backpack rows
-            addSlot(new EquipmentSlotView(equipment, 5, HAND_X, OFF_HAND_Y));
-            for (int col = 0; col < 9; col++) {
-                if (col == selectedHotbar) {
-                    addSlot(new EquipmentSlotView(equipment, 4, BACKPACK_X + col * 18, REMOTE_HOTBAR_Y));
-                } else {
-                    addSlot(new Slot(backpack, col, BACKPACK_X + col * 18, REMOTE_HOTBAR_Y));
+            // a remote controller sees only the clone, in the player's own inventory layout (hotbar slot "selected" IS its main hand)
+            addSlot(new EquipmentSlotView(equipment, 5, 77, 62));
+            addSlot(new ResultSlot(viewer, craftSlots, resultSlots, 0, 154, 28));
+            for (int row = 0; row < 2; row++) {
+                for (int col = 0; col < 2; col++) {
+                    addSlot(new Slot(craftSlots, col + row * 2, 98 + col * 18, 18 + row * 18));
                 }
             }
-            for (int row = 0; row < 2; row++) {
+            for (int row = 0; row < 3; row++) {
                 for (int col = 0; col < 9; col++) {
-                    addSlot(new Slot(backpack, 9 + col + row * 9, BACKPACK_X + col * 18, REMOTE_MAIN_Y + row * 18));
+                    addSlot(new Slot(backpack, 9 + col + row * 9, 8 + col * 18, REMOTE_MAIN_Y + row * 18));
+                }
+            }
+            for (int col = 0; col < 9; col++) {
+                if (col == selectedHotbar) {
+                    addSlot(new EquipmentSlotView(equipment, 4, 8 + col * 18, REMOTE_HOTBAR_Y));
+                } else {
+                    addSlot(new Slot(backpack, col, 8 + col * 18, REMOTE_HOTBAR_Y));
                 }
             }
             addDataSlots(health);
@@ -105,7 +130,7 @@ public class CloneInventoryMenu extends AbstractContainerMenu {
         }
         addSlot(new EquipmentSlotView(equipment, 4, HAND_X, MAIN_HAND_Y));
         addSlot(new EquipmentSlotView(equipment, 5, HAND_X, OFF_HAND_Y));
-        for (int row = 0; row < 3; row++) {
+        for (int row = 0; row < 4; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(backpack, col + row * 9, BACKPACK_X + col * 18, BACKPACK_Y + row * 18));
             }
@@ -183,6 +208,18 @@ public class CloneInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public void removed(Player player) {
+        if (remote && clone != null && !player.level().isClientSide) {
+            for (int i = 0; i < craftSlots.getContainerSize(); i++) {   // what is left in the 2x2 grid goes into the clone, like a player's goes into theirs
+                ItemStack leftover = craftSlots.removeItemNoUpdate(i);
+                if (!leftover.isEmpty()) {
+                    ItemStack left = clone.getInventory().addItem(leftover);
+                    if (!left.isEmpty()) {
+                        clone.throwItem(left);
+                    }
+                }
+            }
+            resultSlots.clearContent();
+        }
         if (remote && clone != null && !player.level().isClientSide && !getCarried().isEmpty()) {
             ItemStack left = clone.getInventory().addItem(getCarried());   // what is on the cursor goes into the clone, not into the player
             setCarried(ItemStack.EMPTY);
@@ -191,6 +228,28 @@ public class CloneInventoryMenu extends AbstractContainerMenu {
             }
         }
         super.removed(player);
+    }
+
+    @Override
+    public void slotsChanged(Container container) {
+        // the same recipe lookup the game does for a player's 2x2 grid (the game's own helper is protected); the server's result is synced to the screen
+        if (remote && container == craftSlots && viewer.level() instanceof ServerLevel level && viewer instanceof ServerPlayer serverPlayer) {
+            CraftingInput input = craftSlots.asCraftInput();
+            ItemStack result = ItemStack.EMPTY;
+            Optional<RecipeHolder<CraftingRecipe>> recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+            if (recipe.isPresent() && resultSlots.setRecipeUsed(level, serverPlayer, recipe.get())) {
+                ItemStack assembled = recipe.get().value().assemble(input, level.registryAccess());
+                if (assembled.isItemEnabled(level.enabledFeatures())) {
+                    result = assembled;
+                }
+            }
+            resultSlots.setItem(0, result);
+        }
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return slot.container != resultSlots && super.canTakeItemForPickAll(stack, slot);
     }
 
     /** Health in points (a heart is 2). */
@@ -217,20 +276,24 @@ public class CloneInventoryMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (remote) {
-            boolean moved = false;
-            if (index >= REMOTE_HOTBAR_START && stack.getItem() instanceof ArmorItem armor) {
-                int armorSlot = armorIndex(armor.getEquipmentSlot());
-                if (armorSlot >= 0 && !slots.get(armorSlot).hasItem()) {
-                    moved = moveItemStackTo(stack, armorSlot, armorSlot + 1, false);
+            boolean moved;
+            if (index == R_RESULT) {
+                moved = moveItemStackTo(stack, R_MAIN, R_END, true);
+                if (moved) {
+                    slot.onQuickCraft(stack, original);
                 }
-            }
-            if (!moved) {
-                if (index >= REMOTE_HOTBAR_START && index < REMOTE_MAIN_START) {
-                    moved = moveItemStackTo(stack, REMOTE_MAIN_START, REMOTE_END, false);   // hotbar to backpack
-                } else if (index >= REMOTE_MAIN_START) {
-                    moved = moveItemStackTo(stack, REMOTE_HOTBAR_START, REMOTE_MAIN_START, false);   // backpack to hotbar
-                } else {
-                    moved = moveItemStackTo(stack, REMOTE_HOTBAR_START, REMOTE_END, false);   // armor or off hand to wherever there is room
+            } else if (index < R_MAIN) {
+                moved = moveItemStackTo(stack, R_MAIN, R_END, false);   // armor, off hand or the grid: into the inventory
+            } else {
+                moved = false;
+                if (stack.getItem() instanceof ArmorItem armor) {
+                    int armorSlot = armorIndex(armor.getEquipmentSlot());
+                    if (armorSlot >= 0 && !slots.get(armorSlot).hasItem()) {
+                        moved = moveItemStackTo(stack, armorSlot, armorSlot + 1, false);
+                    }
+                }
+                if (!moved) {
+                    moved = index >= R_HOTBAR ? moveItemStackTo(stack, R_MAIN, R_HOTBAR, false) : moveItemStackTo(stack, R_HOTBAR, R_END, false);
                 }
             }
             if (!moved) {

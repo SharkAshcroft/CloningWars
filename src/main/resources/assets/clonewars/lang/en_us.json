@@ -1,7 +1,5 @@
 {
   "itemGroup.clonewars": "CloneWars",
-  "block.clonewars.dna_sequencer": "DNA Sequencer",
-  "block.clonewars.clone_fabricator": "Clone Fabricator",
   "block.clonewars.clone_tank": "Clone Tank",
   "block.clonewars.control_panel": "Control Panel",
   "item.clonewars.genetic_sampler": "Genetic Sampler",
@@ -11,9 +9,7 @@
   "clonewars.configuration.title": "CloneWars Configs",
   "clonewars.configuration.section.clonewars.server.toml": "CloneWars Server Config",
   "clonewars.configuration.section.clonewars.server.toml.title": "CloneWars Server Config",
-  "clonewars.configuration.manufacturingTicks": "Manufacturing Time (ticks)",
   "clonewars.configuration.incubationTicks": "Incubation Time (ticks)",
-  "clonewars.configuration.sequencingTicks": "Sequencing Time (ticks)",
   "clonewars.configuration.tankRecoveryHealthPerSecond": "Tank Recovery (HP/s)",
   "clonewars.configuration.maxClonesPerOwner": "Max Clones Per Owner",
   "clonewars.configuration.cloneMaxHealth": "Clone Max Health",
@@ -272,5 +268,11 @@
   "message.clonewars.remote.you": "You cannot do that right now.",
   "message.clonewars.tank.recall_walking": "%s is walking back to this tank.",
   "message.clonewars.tank.needs_panel": "Use a Control Panel placed next to the tank.",
-  "message.clonewars.panel.no_tank": "No clone tank is next to this control panel."
+  "message.clonewars.panel.no_tank": "No clone tank is next to this control panel.",
+  "gui.clonewars.tank.growth_done": "Growth complete",
+  "gui.clonewars.tank.no_clone": "No clone",
+  "gui.clonewars.tank.no_signal": "NO SIGNAL",
+  "screen.clonewars.roster.online": "%s online",
+  "screen.clonewars.roster.footer_empty": "No clone selected",
+  "screen.clonewars.roster.footer_selected": "%s selected"
 }

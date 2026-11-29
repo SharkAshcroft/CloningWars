@@ -13,10 +13,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(CloneWars.MODID);
 
-    public static final DeferredItem<BlockItem> DNA_SEQUENCER =
-            ITEMS.registerSimpleBlockItem("dna_sequencer", ModBlocks.DNA_SEQUENCER);
-    public static final DeferredItem<BlockItem> CLONE_FABRICATOR =
-            ITEMS.registerSimpleBlockItem("clone_fabricator", ModBlocks.CLONE_FABRICATOR);
     public static final DeferredItem<BlockItem> CLONE_TANK =
             ITEMS.registerSimpleBlockItem("clone_tank", ModBlocks.CLONE_TANK);
     public static final DeferredItem<BlockItem> CONTROL_PANEL =

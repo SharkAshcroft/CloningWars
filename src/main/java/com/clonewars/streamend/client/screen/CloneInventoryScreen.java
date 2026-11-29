@@ -26,6 +26,7 @@ public class CloneInventoryScreen extends AbstractContainerScreen<CloneInventory
     private static final int DIM = 0xFF8FA5B3;
     private static final int BAR_BACK = 0xFF0B1118;
     private static final int HEARTS_PER_ROW = 5;
+    private static final ResourceLocation PLAYER_INVENTORY = ResourceLocation.withDefaultNamespace("textures/gui/container/inventory.png");
     private static final ResourceLocation HEART_CONTAINER = ResourceLocation.withDefaultNamespace("hud/heart/container");
     private static final ResourceLocation HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full");
     private static final ResourceLocation HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half");
@@ -33,7 +34,7 @@ public class CloneInventoryScreen extends AbstractContainerScreen<CloneInventory
     public CloneInventoryScreen(CloneInventoryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = menu.isRemote() ? 172 : 252;
+        this.imageHeight = menu.isRemote() ? 166 : 270;   // the controller sees the player's own inventory screen (176 x 166)
         this.inventoryLabelY = CloneInventoryMenu.PLAYER_Y - 11;
         this.titleLabelY = 6;
     }
@@ -48,6 +49,16 @@ public class CloneInventoryScreen extends AbstractContainerScreen<CloneInventory
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
+        if (menu.isRemote()) {
+            // exactly the screen a player gets from their own inventory key, showing the clone
+            g.blit(PLAYER_INVENTORY, x, y, 0, 0, imageWidth, imageHeight);
+            LivingEntity clone = Minecraft.getInstance().level != null
+                    && Minecraft.getInstance().level.getEntity(menu.cloneId()) instanceof LivingEntity living ? living : null;
+            if (clone != null) {
+                InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 26, y + 8, x + 75, y + 78, 30, 0.0625F, mouseX, mouseY, clone);
+            }
+            return;
+        }
         g.fill(x, y, x + imageWidth, y + imageHeight, BACKGROUND);
         g.renderOutline(x, y, imageWidth, imageHeight, PANEL_EDGE);
         g.fill(x, y, x + imageWidth, y + 15, PANEL);
@@ -88,11 +99,11 @@ public class CloneInventoryScreen extends AbstractContainerScreen<CloneInventory
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, TEXT, false);
         if (menu.isRemote()) {
-            g.drawString(font, Component.translatable("screen.clonewars.clone_inventory.inventory"), 8, CloneInventoryMenu.REMOTE_MAIN_Y - 10, DIM, false);
+            g.drawString(font, Component.translatable("container.crafting"), 97, 8, 0xFF404040, false);   // the player's screen is labelled the same way
             return;
         }
+        g.drawString(font, title, titleLabelX, titleLabelY, TEXT, false);
         g.drawString(font, Component.translatable("screen.clonewars.clone_inventory.backpack"), 8, CloneInventoryMenu.BACKPACK_Y - 10, DIM, false);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, DIM, false);
     }

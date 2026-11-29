@@ -20,8 +20,6 @@ public final class ModCreativeTabs {
                     .icon(() -> ModItems.CLONE_TANK.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.GENETIC_SAMPLER.get());
-                        output.accept(ModItems.DNA_SEQUENCER.get());
-                        output.accept(ModItems.CLONE_FABRICATOR.get());
                         output.accept(ModItems.CLONE_TANK.get());
                         output.accept(ModItems.CONTROL_PANEL.get());
                         output.accept(ModItems.REMOTE_CONTROLLER.get());

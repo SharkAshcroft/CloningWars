@@ -14,7 +14,13 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import com.clonewars.streamend.client.screen.CloneInventoryScreen;
+import com.clonewars.streamend.menu.CloneSlotSwap;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -154,11 +160,76 @@ public final class RemoteClient {
         }
     }
 
-    /** The inventory key opens the clone's inventory (with your own below it), not yours. */
+    /**
+     * The inventory key opens the clone's inventory (the player's own inventory screen, showing the clone), not yours. Any other screen the clone
+     * opens (a chest, a crafting table, a furnace, a horse) shows the clone's inventory where yours would be, so what you move goes in and out of the
+     * clone, not of your own body.
+     */
     public static void onScreenOpening(ScreenEvent.Opening event) {
-        if (active() && event.getNewScreen() instanceof EffectRenderingInventoryScreen) {   // the survival and the creative inventory
+        if (!active()) {
+            return;
+        }
+        Screen screen = event.getNewScreen();
+        if (screen instanceof EffectRenderingInventoryScreen) {   // the survival and the creative inventory
             event.setCanceled(true);
             PacketDistributor.sendToServer(new RosterActionPayload(new UUID(0L, 0L), RosterActionPayload.OPEN_INVENTORY));
+        } else if (screen instanceof AbstractContainerScreen<?> container && !(screen instanceof CloneInventoryScreen)) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                CloneSlotSwap.replace(container.getMenu(), mc.player.getInventory(), new SimpleContainer(Inventory.INVENTORY_SIZE));
+            }
+        }
+    }
+
+    /** In the clone's screens the keys that would act on your own body or inventory are the clone's instead (or nothing). */
+    public static void onScreenKey(ScreenEvent.KeyPressed.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active() || mc.player == null || !(event.getScreen() instanceof AbstractContainerScreen<?> screen) || screen instanceof CloneInventoryScreen) {
+            return;
+        }
+        int key = event.getKeyCode();
+        int scan = event.getScanCode();
+        if (key == InputConstants.KEY_ESCAPE || mc.options.keyInventory.matches(key, scan)) {
+            event.setCanceled(true);   // the clone closes it, so what is on the cursor or in a grid goes back into the clone
+            PacketDistributor.sendToServer(new RosterActionPayload(new UUID(0L, 0L), RosterActionPayload.CLOSE_MENU));
+            return;
+        }
+        for (int i = 0; i < 9; i++) {
+            if (mc.options.keyHotbarSlots[i].matches(key, scan)) {
+                event.setCanceled(true);   // would swap with YOUR hotbar
+                return;
+            }
+        }
+        if (mc.options.keySwapOffhand.matches(key, scan)) {
+            event.setCanceled(true);
+            return;
+        }
+        if (mc.options.keyDrop.matches(key, scan)) {
+            event.setCanceled(true);
+            Slot slot = screen.getSlotUnderMouse();
+            if (slot != null && slot.hasItem()) {
+                PacketDistributor.sendToServer(new RosterActionPayload(new UUID(slot.index, Screen.hasControlDown() ? 1L : 0L), RosterActionPayload.DROP_SLOT));
+            }
+        }
+    }
+
+    /** Clicking outside the window with something on the cursor throws it from the clone, not from you. */
+    public static void onScreenMouse(ScreenEvent.MouseButtonPressed.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active() || mc.player == null || !(event.getScreen() instanceof AbstractContainerScreen<?> screen) || screen instanceof CloneInventoryScreen) {
+            return;
+        }
+        AbstractContainerMenu menu = screen.getMenu();
+        int button = event.getButton();
+        if (menu.getCarried().isEmpty() || (button != 0 && button != 1)) {
+            return;
+        }
+        double x = event.getMouseX();
+        double y = event.getMouseY();
+        boolean outside = x < screen.getGuiLeft() || y < screen.getGuiTop() || x >= screen.getGuiLeft() + screen.getXSize() || y >= screen.getGuiTop() + screen.getYSize();
+        if (outside) {
+            event.setCanceled(true);
+            PacketDistributor.sendToServer(new RosterActionPayload(new UUID(0L, button == 0 ? 0L : 1L), RosterActionPayload.DROP_CARRIED));
         }
     }
 

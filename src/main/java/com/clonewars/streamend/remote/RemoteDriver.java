@@ -14,6 +14,13 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Saddleable;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -43,7 +50,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Drives a clone from a player's input, one tick at a time (called from the clone's AI step while it is remote controlled): walking, sprinting,
  * sneaking, jumping and looking like a player, attacking what is within a player's reach, drawing and loosing a bow, cranking and firing a
- * crossbow, raising and throwing a trident, working doors, trapdoors, fence gates, buttons and levers, digging blocks (hold attack at a block) and placing the block it holds. It can hit anything alive except its owner's own body (players only where PvP is on).
+ * crossbow, raising and throwing a trident, digging blocks (hold attack at a block), and everything a right click does for a player: using what it holds on a block
+ * (placing, tilling, paths, stripping, buckets, bone meal...), working any block (doors, levers, chests, crafting tables, furnaces, beds' neighbours, anything with a
+ * screen, which the controller sees), using what it holds in the air (eating, drinking, throwing, shields...), interacting with entities (armor stands, item frames,
+ * taming and feeding, name tags, leads, shears, trading, horses' inventories...), climbing onto mounts and steering saddled ones. All of that runs through a
+ * {@link CloneActor}, so the game's own rules apply. It can hit anything alive except its owner's own body (players only where PvP is on).
  */
 public final class RemoteDriver {
     private static final double REACH = 3.0;
@@ -66,6 +77,12 @@ public final class RemoteDriver {
         private float miningProgress;
         private int miningStage = -1;
         private int miningSwingTimer;
+        private int useCooldown;
+        private CloneActor actor;
+
+        public CloneActor actor() {
+            return actor;
+        }
 
         /** Stops digging and clears the cracks on the block. */
         public void stopMining(CloneEntity clone) {
@@ -80,6 +97,8 @@ public final class RemoteDriver {
 
         public void reset() {
             attackCooldown = 0;
+            useCooldown = 0;
+            actor = null;
             wasUse = false;
             thrown = null;
             forward = 0.0F;
@@ -107,20 +126,28 @@ public final class RemoteDriver {
         clone.yHeadRot = in.yaw();
         clone.yBodyRot = Mth.approachDegrees(clone.yBodyRot, in.yaw(), 40.0F);
 
-        // moving
+        // moving (a rider does not walk: it steers its mount, or climbs down)
         boolean using = clone.isUsingItem();
-        clone.setShiftKeyDown(in.sneak());
-        if (clone.getPose() == Pose.STANDING || clone.getPose() == Pose.CROUCHING) {
-            clone.setPose(in.sneak() ? Pose.CROUCHING : Pose.STANDING);   // the eyes (and the camera) drop when it sneaks
-        }
-        boolean sprint = in.sprint() && in.forward() > 0.0F && !in.sneak() && !using;
-        clone.setSprinting(sprint);
-        float speed = WALK_SPEED * (sprint ? 1.3F : 1.0F) * (in.sneak() ? 0.3F : 1.0F) * (using ? 0.2F : 1.0F);
-        state.speed = speed;   // applied in the clone's travel(), see CloneEntity
-        state.forward = in.forward();
-        state.strafe = in.strafe();
-        if (in.jump()) {
-            clone.getJumpControl().jump();
+        boolean riding = clone.isPassenger();
+        if (riding) {
+            state.speed = 0.0F;
+            state.forward = 0.0F;
+            state.strafe = 0.0F;
+            driveMount(clone, in);
+        } else {
+            clone.setShiftKeyDown(in.sneak());
+            if (clone.getPose() == Pose.STANDING || clone.getPose() == Pose.CROUCHING) {
+                clone.setPose(in.sneak() ? Pose.CROUCHING : Pose.STANDING);   // the eyes (and the camera) drop when it sneaks
+            }
+            boolean sprint = in.sprint() && in.forward() > 0.0F && !in.sneak() && !using;
+            clone.setSprinting(sprint);
+            float speed = WALK_SPEED * (sprint ? 1.3F : 1.0F) * (in.sneak() ? 0.3F : 1.0F) * (using ? 0.2F : 1.0F);
+            state.speed = speed;   // applied in the clone's travel(), see CloneEntity
+            state.forward = in.forward();
+            state.strafe = in.strafe();
+            if (in.jump()) {
+                clone.getJumpControl().jump();
+            }
         }
 
         // attacking
@@ -128,18 +155,23 @@ public final class RemoteDriver {
             state.attackCooldown--;
         }
         boolean mining = false;
+        CloneActor actor = actor(clone, state);
         if (in.attack() && !using) {
-            LivingEntity target = pickTarget(clone);
+            Entity target = pickTarget(clone);
             if (target != null) {
                 if (state.attackCooldown <= 0) {
                     state.attackCooldown = ATTACK_COOLDOWN;
                     clone.swing(InteractionHand.MAIN_HAND);
-                    if (clone.doHurtTarget(target)) {
-                        wearWeapon(clone);   // a player's weapon wears with every hit; only while it is being driven
+                    if (target instanceof LivingEntity && !(target instanceof ArmorStand)) {
+                        if (clone.doHurtTarget(target)) {
+                            wearWeapon(clone);   // a player's weapon wears with every hit; only while it is being driven
+                        }
+                    } else if (actor != null) {
+                        hitLikeAPlayer(clone, actor, target);   // item frames, paintings, boats, minecarts, crystals, armor stands
                     }
                 }
             } else if (state.attackCooldown <= 0) {
-                mining = mine(clone, state);   // nothing to hit: hold the button to dig the block it is looking at
+                mining = actor != null && mine(clone, actor, state);   // nothing to hit: hold the button to dig the block it is looking at
                 if (!mining) {
                     state.attackCooldown = ATTACK_COOLDOWN;   // a swing at the air
                     clone.swing(InteractionHand.MAIN_HAND);
@@ -158,12 +190,8 @@ public final class RemoteDriver {
             tickCrossbow(clone, in, state, held, using);
         } else if (held.getItem() instanceof TridentItem) {
             tickTrident(clone, in, held, state, using);
-        } else if (in.use() && !state.wasUse) {
-            // like a player: sneaking with something in hand places it instead of working the door or lever in front of you
-            boolean placing = in.sneak() && !held.isEmpty();
-            if (placing || !interact(clone)) {
-                place(clone, held);
-            }
+        } else {
+            tickUse(clone, actor, in, state, using);
         }
         state.wasUse = in.use();
         collectTrident(clone, state);
@@ -303,9 +331,9 @@ public final class RemoteDriver {
         }
     }
 
-    /** Like a player, it can hit anything alive except itself and its owner's own body; other players only where the server allows PvP. */
+    /** Like a player, it can hit anything alive (and what a player can break or knock about) except itself and its owner's own body; other players only where the server allows PvP. */
     private static boolean allowedTarget(CloneEntity clone, Entity e) {
-        if (e == clone || !(e instanceof LivingEntity living) || !living.isAlive() || e.isSpectator()) {
+        if (e == clone || e.isSpectator() || !e.isAlive()) {
             return false;
         }
         if (e instanceof Player player) {
@@ -314,10 +342,10 @@ public final class RemoteDriver {
             }
             return clone.level().getServer() != null && clone.level().getServer().isPvpAllowed();
         }
-        return true;
+        return e instanceof LivingEntity || (e.isAttackable() && e.isPickable());
     }
 
-    private static LivingEntity pickTarget(CloneEntity clone) {
+    private static Entity pickTarget(CloneEntity clone) {
         Vec3 eye = clone.getEyePosition();
         Vec3 look = clone.getViewVector(1.0F);
         Vec3 end = eye.add(look.scale(REACH));
@@ -330,7 +358,20 @@ public final class RemoteDriver {
         if (wall.getType() != HitResult.Type.MISS && wall.getLocation().distanceToSqr(eye) < hit.getLocation().distanceToSqr(eye)) {
             return null;   // a wall is in the way
         }
-        return (LivingEntity) hit.getEntity();
+        return hit.getEntity();
+    }
+
+    /** A punch on something that is not a mob: the same call a player's punch makes (an item frame pops out, a painting breaks, a boat splinters, an armor stand falls). */
+    private static void hitLikeAPlayer(CloneEntity clone, CloneActor actor, Entity target) {
+        actor.syncIn();
+        try {
+            if (!target.skipAttackInteraction(actor)) {
+                target.hurt(clone.level().damageSources().playerAttack(actor), (float) clone.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            }
+        } finally {
+            actor.syncOut();
+        }
+        wearWeapon(clone);
     }
 
     // ---- bow: hold to draw, release to loose ----
@@ -409,28 +450,143 @@ public final class RemoteDriver {
         clone.wearItem(crossbow, 1, EquipmentSlot.MAINHAND);
     }
 
-    // ---- working simple blocks ----
+    // ---- the actor ----
 
-    /** Works a door, trapdoor, fence gate, button or lever it is looking at. Returns whether it looked at one. */
-    private static boolean interact(CloneEntity clone) {
-        Vec3 eye = clone.getEyePosition();
-        Vec3 end = eye.add(clone.getViewVector(1.0F).scale(USE_REACH));
-        BlockHitResult hit = clone.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, clone));
-        if (hit.getType() != HitResult.Type.BLOCK) {
-            return false;
+    private static CloneActor actor(CloneEntity clone, State state) {
+        if (!(clone.level() instanceof ServerLevel level) || !(clone.getOwnerPlayer() instanceof ServerPlayer owner) || owner.level() != level) {
+            return null;
         }
-        BlockState state = clone.level().getBlockState(hit.getBlockPos());
-        boolean simple = state.getBlock() instanceof DoorBlock || state.getBlock() instanceof TrapDoorBlock || state.getBlock() instanceof FenceGateBlock
-                || state.getBlock() instanceof ButtonBlock || state.getBlock() instanceof LeverBlock;
-        Player owner = clone.getOwnerPlayer();
-        if (simple && owner != null && owner.level() == clone.level()) {
-            state.useWithoutItem(clone.level(), owner, hit);   // the owner is the one "pressing" it, so protection plugins treat it as theirs
-            clone.swing(InteractionHand.MAIN_HAND);
+        if (state.actor == null || state.actor.controller() != owner || state.actor.level() != level) {
+            state.actor = new CloneActor(level, owner, clone);
         }
-        return simple;
+        return state.actor;
     }
 
-    // ---- digging and placing: done for the owner, so spawn protection and the like apply to them ----
+    // ---- riding: climb down with sneak; a saddled mount is steered by where the clone looks and the keys it holds ----
+
+    private static void driveMount(CloneEntity clone, RemoteInput in) {
+        Entity vehicle = clone.getVehicle();
+        if (vehicle == null) {
+            return;
+        }
+        if (in.sneak()) {
+            clone.stopRiding();
+            return;
+        }
+        if (vehicle instanceof Mob mount && vehicle instanceof Saddleable saddle && saddle.isSaddled()) {
+            if (in.forward() != 0.0F || in.strafe() != 0.0F) {
+                double yaw = Math.toRadians(in.yaw());
+                double fx = -Math.sin(yaw);
+                double fz = Math.cos(yaw);
+                double lx = Math.cos(yaw);
+                double lz = Math.sin(yaw);
+                double dx = fx * in.forward() + lx * in.strafe();
+                double dz = fz * in.forward() + lz * in.strafe();
+                double length = Math.sqrt(dx * dx + dz * dz);
+                if (length > 1.0E-4) {
+                    mount.getMoveControl().setWantedPosition(mount.getX() + dx / length * 3.0, mount.getY(), mount.getZ() + dz / length * 3.0,
+                            in.sprint() ? 1.3 : 1.0);
+                }
+            }
+            if (in.jump() && mount.onGround()) {
+                mount.getJumpControl().jump();
+            }
+        }
+    }
+
+    // ---- right click: everything a player's use key does, in the order the game does it ----
+
+    /** Pressing (and holding: it repeats every four ticks, like a player's) use with something that is not a bow, crossbow or trident. */
+    private static void tickUse(CloneEntity clone, CloneActor actor, RemoteInput in, State state, boolean using) {
+        if (state.useCooldown > 0) {
+            state.useCooldown--;
+        }
+        if (in.use()) {
+            if (!using && actor != null && (!state.wasUse || state.useCooldown <= 0)) {
+                ServerPlayer controller = actor.controller();
+                if (controller.containerMenu == controller.inventoryMenu) {   // not while one of the clone's screens is open
+                    state.useCooldown = 4;
+                    rightClick(clone, actor);
+                }
+            }
+        } else if (using) {
+            clone.stopUsingItem();   // let go of the shield, the half-eaten apple, the spyglass
+        }
+    }
+
+    private static EntityHitResult pickInteractable(CloneEntity clone, Vec3 eye, Vec3 end) {
+        AABB box = clone.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1.0);
+        return ProjectileUtil.getEntityHitResult(clone, eye, end, box,
+                e -> e != clone && !e.isSpectator() && e.isPickable() && !e.getUUID().equals(clone.getOwnerId()), 3.0 * 3.0);
+    }
+
+    /**
+     * What the game does when a player presses use, hand by hand (main, then off): an entity in reach is interacted with (at the spot first, then
+     * as a whole), else the block in reach is used (and what is held is used on it), and if that passes, what is held is used in the air.
+     */
+    private static void rightClick(CloneEntity clone, CloneActor actor) {
+        ServerLevel level = (ServerLevel) clone.level();
+        ServerPlayer owner = actor.controller();
+        Vec3 eye = clone.getEyePosition();
+        Vec3 look = clone.getViewVector(1.0F);
+        actor.syncIn();
+        try {
+            BlockHitResult block = level.clip(new ClipContext(eye, eye.add(look.scale(USE_REACH)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, clone));
+            EntityHitResult entity = pickInteractable(clone, eye, eye.add(look.scale(3.0)));
+            if (entity != null && block.getType() == HitResult.Type.BLOCK
+                    && block.getLocation().distanceToSqr(eye) < entity.getLocation().distanceToSqr(eye)) {
+                entity = null;   // a block is in front of it
+            }
+            for (InteractionHand hand : InteractionHand.values()) {
+                ItemStack stack = actor.getItemInHand(hand);
+                if (entity != null) {
+                    Entity target = entity.getEntity();
+                    Vec3 at = entity.getLocation().subtract(target.position());
+                    InteractionResult result = target.interactAt(actor, at, hand);
+                    if (!result.consumesAction()) {
+                        result = actor.interactOn(target, hand);
+                    }
+                    if (result.consumesAction()) {
+                        if (target instanceof Merchant merchant && merchant.getTradingPlayer() == actor) {
+                            merchant.setTradingPlayer(owner);   // the villager trades with the one who sees the screen
+                        }
+                        if (result.shouldSwing()) {
+                            clone.swing(hand);
+                        }
+                        return;
+                    }
+                } else if (block.getType() == HitResult.Type.BLOCK) {
+                    if (!level.mayInteract(owner, block.getBlockPos())) {
+                        return;   // protected (spawn protection and the like are the controller's)
+                    }
+                    InteractionResult result = actor.gameMode.useItemOn(actor, level, stack, hand, block);
+                    if (result.consumesAction()) {
+                        if (result.shouldSwing()) {
+                            clone.swing(hand);
+                        }
+                        return;
+                    }
+                    if (result == InteractionResult.FAIL) {
+                        return;
+                    }
+                }
+                stack = actor.getItemInHand(hand);
+                if (!stack.isEmpty()) {
+                    InteractionResult result = actor.gameMode.useItem(actor, level, stack, hand);
+                    if (result.consumesAction()) {
+                        if (result.shouldSwing()) {
+                            clone.swing(hand);
+                        }
+                        return;
+                    }
+                }
+            }
+        } finally {
+            actor.syncOut();
+        }
+    }
+
+    // ---- digging: the game's own dig speed (tool, enchantments, effects, water, air) and its own break (drops, tool wear, events) ----
 
     private static BlockHitResult lookedAtBlock(CloneEntity clone) {
         Vec3 eye = clone.getEyePosition();
@@ -438,60 +594,45 @@ public final class RemoteDriver {
         return clone.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, clone));
     }
 
-    /** One tick of digging the block in front of it; returns whether it is digging. The speed follows the tool in its hand, like a player's. */
-    private static boolean mine(CloneEntity clone, State state) {
+    /** One tick of digging the block in front of it; returns whether it is digging. */
+    private static boolean mine(CloneEntity clone, CloneActor actor, State state) {
         if (!(clone.level() instanceof ServerLevel level)) {
             return false;
         }
         BlockHitResult hit = lookedAtBlock(clone);
-        Player owner = clone.getOwnerPlayer();
-        if (hit.getType() != HitResult.Type.BLOCK || owner == null || owner.level() != level) {
+        ServerPlayer owner = actor.controller();
+        if (hit.getType() != HitResult.Type.BLOCK) {
             return false;
         }
         BlockPos pos = hit.getBlockPos();
         BlockState block = level.getBlockState(pos);
-        float hardness = block.getDestroySpeed(level, pos);
-        if (block.isAir() || hardness < 0.0F || !level.mayInteract(owner, pos)) {
+        if (block.isAir() || block.getDestroySpeed(level, pos) < 0.0F || !level.mayInteract(owner, pos)) {
             return false;   // air, bedrock, or protected
         }
-        if (!pos.equals(state.miningPos)) {
-            state.stopMining(clone);
-            state.miningPos = pos;
-        }
-        ItemStack tool = clone.getMainHandItem();
-        boolean harvest = !block.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(block);
-        float speed = Math.max(1.0F, tool.getDestroySpeed(block));
-        state.miningProgress += hardness == 0.0F ? 1.0F : speed / hardness / (harvest ? 30.0F : 100.0F);
-        if (--state.miningSwingTimer <= 0) {
-            clone.swing(InteractionHand.MAIN_HAND);
-            state.miningSwingTimer = 6;
-        }
-        int stage = (int) (state.miningProgress * 10.0F);
-        if (stage != state.miningStage && state.miningProgress < 1.0F) {
-            state.miningStage = stage;
-            level.destroyBlockProgress(clone.getId(), pos, stage);
-        }
-        if (state.miningProgress >= 1.0F) {
-            level.destroyBlock(pos, harvest, clone);
-            clone.wearItem(tool, 1, EquipmentSlot.MAINHAND);
-            state.stopMining(clone);
+        actor.syncIn();
+        try {
+            if (!pos.equals(state.miningPos)) {
+                state.stopMining(clone);
+                state.miningPos = pos;
+                block.attack(level, pos, actor);   // the left click itself: note blocks play, a dragon egg moves
+            }
+            state.miningProgress += block.getDestroyProgress(actor, level, pos);
+            if (--state.miningSwingTimer <= 0) {
+                clone.swing(InteractionHand.MAIN_HAND);
+                state.miningSwingTimer = 6;
+            }
+            int stage = (int) (state.miningProgress * 10.0F);
+            if (stage != state.miningStage && state.miningProgress < 1.0F) {
+                state.miningStage = stage;
+                level.destroyBlockProgress(clone.getId(), pos, stage);
+            }
+            if (state.miningProgress >= 1.0F) {
+                actor.gameMode.destroyBlock(pos);
+                state.stopMining(clone);
+            }
+        } finally {
+            actor.syncOut();
         }
         return true;
-    }
-
-    /** Puts down the block it holds on the face it is looking at. */
-    private static void place(CloneEntity clone, ItemStack held) {
-        if (!(held.getItem() instanceof BlockItem)) {
-            return;
-        }
-        BlockHitResult hit = lookedAtBlock(clone);
-        Player owner = clone.getOwnerPlayer();
-        if (hit.getType() != HitResult.Type.BLOCK || owner == null || owner.level() != clone.level()
-                || !clone.level().mayInteract(owner, hit.getBlockPos().relative(hit.getDirection()))) {
-            return;
-        }
-        if (held.useOn(new UseOnContext(clone.level(), null, InteractionHand.MAIN_HAND, held, hit)).consumesAction()) {
-            clone.swing(InteractionHand.MAIN_HAND);
-        }
     }
 }

@@ -40,9 +40,10 @@ import net.minecraft.world.phys.Vec3;
  * what it is entitled to.
  */
 public class CloneTankMenu extends AbstractContainerMenu {
-    public static final int NUTRIENT_X = 198;
-    public static final int NUTRIENT_Y = 80;
-    public static final int INVENTORY_X = 34;
+    /** Where the slots are inside the 176 x 248 screen: the feed slot sits on the monitor, the inventory is laid out like the E screen. */
+    public static final int NUTRIENT_X = 143;
+    public static final int NUTRIENT_Y = 74;
+    public static final int INVENTORY_X = 8;
     public static final int INVENTORY_Y = 166;
 
     /** ContainerData indices, see {@link CloneTankBlockEntity#menuValue}. */

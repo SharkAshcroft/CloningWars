@@ -15,10 +15,10 @@ are design inspiration only; no code, models or textures are copied from them.
 | 3 | Tank, block entity, GUI, incubation, storage, recovery, deploy, recall (reviewed and hardened, see `REVIEW-STAGE3.md`) | **Written; the review changes below are unit-tested but have not been compiled against Minecraft or run in game** (see `TESTING.md`) |
 | 4 | Companion AI: modes, orders, combat, retreat, curiosity | **Written; the decision logic is unit-tested, the game code is not yet compiled or run** (see `TESTING.md`) |
 | 5 | Remote control: roster panel, taking over a clone (camera, movement, attacks, bow, doors) | **Written; not yet compiled against Minecraft or run in game** |
-| 6 | Laboratory machines, recipes. The **control panel** (how you use a tank) is written; fabricator, sequencer and recipes are not started | **In progress**; not yet compiled or run in game |
+| 6 | Laboratory: the **control panel** and the redesigned tank screen. The DNA Sequencer and Clone Fabricator were removed; recipes for the four items are done (see Recipes) | **In progress**; not yet compiled or run in game |
 | 7 | Release validation | Not started |
 
-The DNA Sequencer and Clone Fabricator are still inert placeholders; they get behavior in Stage 6. (The earlier plan had a combat-and-squads stage; it was dropped, and the later stages were renumbered.)
+The DNA Sequencer and Clone Fabricator blocks were removed (they did nothing), and with them the `manufacturingTicks` and `sequencingTicks` config options. The earlier plan had a combat-and-squads stage; it was dropped, and the later stages were renumbered.
 
 ## Requirements
 
@@ -67,7 +67,7 @@ All commands need permission level 2 for now (they are also the Stage 2 test too
 | `/clonewars clone spawn <provider> <name or url>` | Spawns a clone beside you with that skin. Never blocked by a failed lookup: you get a default skin and a message. Counts against `maxClonesPerOwner`. |
 | `/clonewars clone spawn_template` | Spawns a clone from the sample on the Genetic Sampler in your main hand. The sample carries a skin snapshot, so no lookup (and no outage) is involved. |
 | `/clonewars clone list` | Lists your clones from the registry (name, short id, lifecycle state, skin identity), and which tank each stored one is in. |
-| `/clonewars clone embryo <provider> <name or url>` | Gives you a Clone Embryo for that skin (until the Stage 6 fabricator makes them). A failed skin lookup still gives you an embryo; the clone retries the skin once deployed. |
+| `/clonewars clone embryo <provider> <name or url>` | Gives you a Clone Embryo for that skin. A failed skin lookup still gives you an embryo; the clone retries the skin once deployed. |
 | `/clonewars clone embryo_from_sampler` | Gives you an embryo from the sample on the Genetic Sampler in your main hand (the sampler keeps its sample). |
 | `/clonewars clone release <id prefix>` | Rescue: brings one of your stored or unhoused clones out next to you, ignoring the minimum-health rule. Use it if a tank is gone. |
 | `/clonewars debug cycle <1-50>` | **Self-test.** Look at your tank, run it: stores and deploys the clone in it N times and checks, every time, that exactly one body exists, the registry and tank agree, and health/equipment/inventory/name/skin/owner did not change. Reports Passed or the first failure. |
@@ -92,14 +92,14 @@ define in `extraSkinServers`. For `custom`, add ` slim` after the URL for the sl
 
 ## The clone tank
 
-Craft nothing yet: the tank is in the creative tab (a real recipe arrives with Stage 6). It is a 2 x 3 x 2 multiblock; place it, and you
+Craft it (iron, glass, a water bucket and a diamond; see **Recipes**) or take it from the creative tab. It is a 2 x 3 x 2 multiblock; place it, and you
 are its owner. Only the owner can use it (a tank placed by a command is claimed by the first player to use it).
 
 **The control panel.** You cannot use the tank directly (right-clicking it only tells you so). Place a **Control Panel** next to it, on any
 side, and use that instead. The panel is two blocks tall: a console below and a **monitor** above that shows the clone in the tank (name, whether
-it is growing, ready, stored or recovering, its health, and a growth bar while it grows). Right-click either half to open the tank screen; right-click
+it is growing, ready, stored or recovering, its health, and a growth bar while it grows). Right-click either half to open the tank screen (the lower half is the usual inventory layout, the upper half is a CRT monitor with the clone's portrait, health, growth and feed bars, a message line, and the controls as buttons on its bezel); right-click
 with a filled sampler or an embryo to start a clone. The panel keeps no link: it finds the tank beside it each time, so it works with whichever
-tank is next to it. Breaking either half removes both and drops one panel.
+tank is next to it. Breaking either half removes both and drops one panel. The monitor is a small live CRT: the readout flickers, a bright band rolls down the glass, a heartbeat trace scrolls across it (flat when the tank is empty), the cursor blinks, there is static when no tank is next to it, and the glass glows at night. The Remote Controller's roster screen uses the same CRT look as the tank screen.
 
 **Incubation mode.** Get an embryo (`/clonewars clone embryo ...`) and right-click the control panel with it (the tank must be next to the panel). The embryo is drawn small
 inside the glass and grows until the bar is full (`incubationTicks`, default 2400 ticks = 2 minutes); the clone is then *Ready*. Nothing is lost if
@@ -217,7 +217,7 @@ a type mismatch with a Minecraft class). Only a real `./gradlew compileJava` sho
 
 ## Growing a clone, start to finish (no commands)
 
-1. Get a **Genetic Sampler**, a **Clone Tank** and a **Control Panel** from the creative tab (recipes come in Stage 6).
+1. Craft (or take from the creative tab) a **Genetic Sampler**, a **Clone Tank** and a **Control Panel**; see **Recipes**.
 2. **Right-click in the air with the sampler** to prick yourself and take a sample of your own name and skin (costs a little health,
    `samplerSelfDamage`). Or use it on another player or on one of your own clones. Sneak + right-click empties it.
 3. Place the tank (2 wide, 3 tall, 2 deep), put a **Control Panel** next to it, and **right-click the panel holding the filled sampler**. The sample is used up and the clone starts
@@ -354,3 +354,14 @@ Found in review and fixed (details and the reasoning in `REVIEW-STAGE3.md`):
   alive; clones open doors; a badly hurt clone retreats into its home tank by itself (`emergencyRecallHealthPercent`, default 20, 0 = off);
   right-click with an empty hand toggles follow/stay.
 - Removed leftovers: an unregistered particle class, `TankPart`, four unused tank models and three unused textures.
+
+## Recipes
+
+All shaped, in a crafting table (`data/clonewars/recipe/`). Clone embryos have no recipe: each carries a sample, so they are made from a filled sampler (commands for now).
+
+| Item | Pattern (top to bottom) | Ingredients |
+|---|---|---|
+| Genetic Sampler | `.N.` / `GBG` / `.D.` | iron nugget (plunger), 2 gold ingots (finger grips), glass bottle (barrel), diamond (needle) |
+| Control Panel | `PPP` / `ILI` / `ICI` | 3 glass panes (screen), 4 iron ingots (case), redstone lamp (display), comparator (circuitry) |
+| Clone Tank | `III` / `GWG` / `BDB` | 3 iron ingots, 2 glass, water bucket (nutrient fluid, the bucket comes back), 2 iron blocks, diamond |
+| Remote Controller | `.L.` / `GEG` / `IRI` | lightning rod (antenna), 2 gold ingots, eye of ender (link), 2 iron ingots, redstone |

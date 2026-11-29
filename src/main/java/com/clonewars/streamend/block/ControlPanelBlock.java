@@ -51,11 +51,11 @@ public class ControlPanelBlock extends Block implements EntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 
-    /** The monitor sits in the back 10/16 of the block (its screen is 6/16 in from the front) and is 15/16 tall. */
-    private static final VoxelShape MONITOR_NORTH = Block.box(0, 0, 6, 16, 15, 16);
-    private static final VoxelShape MONITOR_SOUTH = Block.box(0, 0, 0, 16, 15, 10);
-    private static final VoxelShape MONITOR_EAST = Block.box(0, 0, 0, 10, 15, 16);
-    private static final VoxelShape MONITOR_WEST = Block.box(6, 0, 0, 16, 15, 16);
+    /** The monitor's glass sticks out 12/16 from the back wall; its body fills the back 13/16 of the block and is 15/16 tall. */
+    private static final VoxelShape MONITOR_NORTH = Block.box(0, 0, 3, 16, 15, 16);
+    private static final VoxelShape MONITOR_SOUTH = Block.box(0, 0, 0, 16, 15, 13);
+    private static final VoxelShape MONITOR_EAST = Block.box(0, 0, 0, 13, 15, 16);
+    private static final VoxelShape MONITOR_WEST = Block.box(3, 0, 0, 16, 15, 16);
 
     public ControlPanelBlock(Properties properties) {
         super(properties);

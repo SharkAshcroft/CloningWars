@@ -1,9 +1,12 @@
 {
  "textures": {
   "front": "clonewars:block/control_panel_front",
+  "deck": "clonewars:block/control_panel_deck",
+  "bezel": "clonewars:block/control_panel_bezel",
+  "glass": "clonewars:block/control_panel_glass",
+  "vent": "clonewars:block/control_panel_vent",
   "side": "clonewars:block/lab_metal",
   "top": "clonewars:block/lab_metal_dark",
-  "screen": "clonewars:block/control_panel_screen",
   "particle": "clonewars:block/lab_metal"
  },
  "elements": [
@@ -11,66 +14,162 @@
    "from": [
     0,
     0,
-    6
+    4
    ],
    "to": [
     16,
     15,
-    16
+    6
    ],
    "faces": {
     "north": {
+     "texture": "#bezel",
      "uv": [
       0,
       0,
       16,
       15
-     ],
-     "texture": "#screen"
+     ]
     },
     "east": {
-     "uv": [
-      0,
-      0,
-      10,
-      15
-     ],
      "texture": "#side"
     },
     "south": {
-     "uv": [
-      0,
-      0,
-      16,
-      15
-     ],
      "texture": "#side"
     },
     "west": {
-     "uv": [
-      0,
-      0,
-      10,
-      15
-     ],
      "texture": "#side"
     },
     "up": {
-     "uv": [
-      0,
-      0,
-      16,
-      10
-     ],
      "texture": "#top"
     },
     "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    0.5,
+    6
+   ],
+   "to": [
+    15.5,
+    14.5,
+    9
+   ],
+   "faces": {
+    "east": {
+     "texture": "#side"
+    },
+    "west": {
+     "texture": "#side"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    2,
+    9
+   ],
+   "to": [
+    14,
+    13,
+    14
+   ],
+   "faces": {
+    "east": {
+     "texture": "#top"
+    },
+    "south": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    4,
+    14
+   ],
+   "to": [
+    12,
+    11,
+    16
+   ],
+   "faces": {
+    "south": {
+     "texture": "#vent",
      "uv": [
       0,
       0,
       16,
-      10
+      16
+     ]
+    },
+    "east": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    3,
+    3.4
+   ],
+   "to": [
+    14,
+    13.5,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass",
+     "uv": [
+      0,
+      0,
+      16,
+      16
      ],
+     "light_emission": 12
+    },
+    "east": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
      "texture": "#top"
     }
    }

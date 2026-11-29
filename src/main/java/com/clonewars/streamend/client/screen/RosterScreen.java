@@ -1,44 +1,47 @@
 package com.clonewars.streamend.client.screen;
 
+import static com.clonewars.streamend.client.screen.CrtStyle.*;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
+import com.clonewars.streamend.client.screen.CrtStyle.CrtButton;
 import com.clonewars.streamend.network.RosterActionPayload;
 import com.clonewars.streamend.network.RosterPayload;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The remote control roster: all of your clones, loaded or not, in the tank or out, with their health, where they are and what they are doing.
- * Pick one, then Control it or switch it between following you and staying put. The server decides what is
- * possible (the buttons only reflect what it said), so this screen can be out of date by a moment but never wrong in what it can make happen.
+ * The remote control roster, drawn as a CRT monitor like the tank screen: all of your clones, loaded or not, in the tank or out, with their
+ * health, where they are and what they are doing. Pick one, then Control it or switch it between following you and staying put. The server
+ * decides what is possible (the buttons only reflect what it said), so this screen can be out of date by a moment but never wrong in what it
+ * can make happen.
  */
 public class RosterScreen extends Screen {
     private static final int WIDTH = 300;
-    private static final int HEIGHT = 206;
+    private static final int HEIGHT = 212;
+    private static final int TUBE_X = 8;
+    private static final int TUBE_Y = 8;
+    private static final int TUBE_W = 284;
+    private static final int TUBE_H = 174;
+    private static final int ROWS_Y = 26;
     private static final int ROW = 18;
     private static final int VISIBLE_ROWS = 8;
-    private static final int BACKGROUND = 0xF0101820;
-    private static final int PANEL = 0xFF182430;
-    private static final int EDGE = 0xFF2C4152;
-    private static final int ACCENT = 0xFF3FD0E0;
-    private static final int TEXT = 0xFFE6F0F5;
-    private static final int DIM = 0xFF8FA5B3;
-    private static final int GOOD = 0xFF50D070;
-    private static final int WARN = 0xFFE0A030;
-    private static final int BAD = 0xFFE05050;
-    private static final int SELECTED = 0x803FD0E0;
+    private static final int BUTTON_Y = 188;
+    private static final int BUTTON_H = 14;
+    private static final int SELECTED = 0x383FD0E0;
 
     private List<RosterPayload.Entry> entries;
     private int selected = -1;
     private int scroll;
-    private Button controlButton;
-    private Button followButton;
+    private CrtButton controlButton;
+    private CrtButton followButton;
 
     private RosterScreen(List<RosterPayload.Entry> entries) {
         super(Component.translatable("screen.clonewars.roster.title"));
@@ -59,7 +62,7 @@ public class RosterScreen extends Screen {
     }
 
     private void setEntries(List<RosterPayload.Entry> fresh) {
-        java.util.UUID keep = selectedEntry() != null ? selectedEntry().id() : null;
+        UUID keep = selectedEntry() != null ? selectedEntry().id() : null;
         entries = new ArrayList<>(fresh);
         selected = -1;
         for (int i = 0; i < entries.size(); i++) {
@@ -87,13 +90,13 @@ public class RosterScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = left() + 8;
-        int y = top() + HEIGHT - 28;
-        controlButton = addRenderableWidget(new FlatButton(x, y, 90, 20, Component.translatable("screen.clonewars.roster.control"),
+        int x = left() + 10;
+        int y = top() + BUTTON_Y;
+        controlButton = addRenderableWidget(new CrtButton(x, y, 90, BUTTON_H, Component.translatable("screen.clonewars.roster.control"),
                 b -> act(RosterActionPayload.CONTROL, true)));
-        followButton = addRenderableWidget(new FlatButton(x + 96, y, 90, 20, Component.translatable("screen.clonewars.roster.follow"),
+        followButton = addRenderableWidget(new CrtButton(x + 96, y, 90, BUTTON_H, Component.translatable("screen.clonewars.roster.follow"),
                 b -> act(RosterActionPayload.TOGGLE_FOLLOW, false)));
-        addRenderableWidget(new FlatButton(x + 192, y, 92, 20, Component.translatable("screen.clonewars.roster.close"), b -> onClose()));
+        addRenderableWidget(new CrtButton(x + 192, y, 88, BUTTON_H, Component.translatable("screen.clonewars.roster.close"), b -> onClose()));
     }
 
     private void act(int action, boolean closeAfter) {
@@ -117,10 +120,28 @@ public class RosterScreen extends Screen {
         g.fill(0, 0, width, height, 0x90000000);
         int x = left();
         int y = top();
-        g.fill(x, y, x + WIDTH, y + HEIGHT, BACKGROUND);
-        g.renderOutline(x, y, WIDTH, HEIGHT, EDGE);
-        g.fill(x, y, x + WIDTH, y + 15, PANEL);
-        g.fill(x, y + 15, x + WIDTH, y + 16, ACCENT);
+        chassis(g, x, y, WIDTH, HEIGHT);
+        tube(g, x + TUBE_X, y + TUBE_Y, TUBE_W, TUBE_H);
+        g.fill(x + TUBE_X + 2, y + 22, x + TUBE_X + TUBE_W - 2, y + 23, GRID);                 // under the header
+        g.fill(x + TUBE_X + 2, y + TUBE_Y + TUBE_H - 14, x + TUBE_X + TUBE_W - 2, y + TUBE_Y + TUBE_H - 13, GRID);   // above the footer
+
+        // rows: the selected one is lit like a highlighted line of a terminal
+        for (int i = 0; i < VISIBLE_ROWS; i++) {
+            int index = scroll + i;
+            if (index >= entries.size()) {
+                break;
+            }
+            if (index == selected) {
+                int ry = y + ROWS_Y + i * ROW;
+                g.fill(x + 10, ry - 1, x + WIDTH - 10, ry + ROW - 3, SELECTED);
+                g.fill(x + 10, ry - 1, x + 12, ry + ROW - 3, ACCENT);
+            }
+        }
+        if (entries.isEmpty()) {
+            noise(g, x + TUBE_X + 4, y + TUBE_Y + 28, TUBE_W - 8, TUBE_H - 46, 140);
+        }
+        // when the two lower buttons leave room, a power light on the bezel
+        g.fill(x + WIDTH - 16, y + BUTTON_Y + 5, x + WIDTH - 11, y + BUTTON_Y + 9, entries.isEmpty() ? 0xFF2C4A3C : OK);
     }
 
     @Override
@@ -133,38 +154,54 @@ public class RosterScreen extends Screen {
 
         int x = left();
         int y = top();
-        g.drawString(font, title, x + 8, y + 4, TEXT, false);
+        int tx = x + TUBE_X;
+        int ty = y + TUBE_Y;
+
+        // header: title on the left, how many are shown on the right
+        glow(g, font, title.getString().toUpperCase(Locale.ROOT), tx + 4, ty + 4, PHOS);
+        String count = entries.size() > VISIBLE_ROWS
+                ? (scroll + 1) + "-" + Math.min(entries.size(), scroll + VISIBLE_ROWS) + " / " + entries.size()
+                : Component.translatable("screen.clonewars.roster.online", entries.size()).getString().toUpperCase(Locale.ROOT);
+        glow(g, font, count, tx + TUBE_W - 4 - font.width(count), ty + 4, PHOS_DIM);
+
         if (entries.isEmpty()) {
-            g.drawString(font, Component.translatable("screen.clonewars.roster.empty"), x + 8, y + 30, DIM, false);
-            return;
+            String none = Component.translatable("screen.clonewars.roster.empty").getString();
+            glow(g, font, none, x + (WIDTH - font.width(none)) / 2, y + 84, PHOS_DIM);
         }
-        int rowsTop = y + 22;
         for (int i = 0; i < VISIBLE_ROWS; i++) {
             int index = scroll + i;
             if (index >= entries.size()) {
                 break;
             }
             RosterPayload.Entry e = entries.get(index);
-            int ry = rowsTop + i * ROW;
-            if (index == selected) {
-                g.fill(x + 6, ry - 1, x + WIDTH - 6, ry + ROW - 3, SELECTED);
-            }
-            g.drawString(font, font.plainSubstrByWidth(e.name(), 96), x + 10, ry + 3, TEXT, false);
-            g.drawString(font, stateLabel(e), x + 110, ry + 3, e.controlling() ? ACCENT : DIM, false);
-            int hpColor = e.maxHealth() > 0 && e.health() / e.maxHealth() < 0.3F ? BAD : GOOD;
-            g.drawString(font, "\u2665 " + Math.round(e.health()) + "/" + Math.round(e.maxHealth()), x + 176, ry + 3, hpColor, false);
-            g.drawString(font, whereLabel(e), x + 232, ry + 3, e.canControl() ? TEXT : WARN, false);
+            int ry = y + ROWS_Y + i * ROW;
+            boolean isSelected = index == selected;
+            glow(g, font, font.plainSubstrByWidth(e.name(), 92), x + 16, ry + 3, isSelected ? TEXT : PHOS);
+            glow(g, font, font.plainSubstrByWidth(stateLabel(e), 60), x + 112, ry + 3, e.controlling() ? ACCENT : PHOS_DIM);
+            int hpColor = e.maxHealth() > 0 && e.health() / e.maxHealth() < 0.3F ? BAD : OK;
+            glow(g, font, "\u2665 " + Math.round(e.health()) + "/" + Math.round(e.maxHealth()), x + 176, ry + 3, hpColor);
+            glow(g, font, font.plainSubstrByWidth(whereLabel(e), 52), x + 234, ry + 3, e.canControl() ? PHOS : WARN);
         }
-        if (entries.size() > VISIBLE_ROWS) {
-            g.drawString(font, (scroll + 1) + "-" + Math.min(entries.size(), scroll + VISIBLE_ROWS) + " / " + entries.size(), x + WIDTH - 60, y + 4, DIM, false);
+
+        // footer: a terminal line with a blinking cursor
+        Component line = current == null
+                ? Component.translatable("screen.clonewars.roster.footer_empty")
+                : Component.translatable("screen.clonewars.roster.footer_selected", current.name());
+        String footer = "> " + font.plainSubstrByWidth(line.getString(), TUBE_W - 24);
+        int footerY = ty + TUBE_H - 11;
+        glow(g, font, footer, tx + 4, footerY, PHOS);
+        if (blink()) {
+            g.fill(tx + 4 + font.width(footer) + 2, footerY + 6, tx + 4 + font.width(footer) + 7, footerY + 8, PHOS);
         }
+
+        effects(g, tx, ty, TUBE_W, TUBE_H);
     }
 
     private static String stateLabel(RosterPayload.Entry e) {
         if (e.controlling()) {
             return Component.translatable("screen.clonewars.roster.controlling").getString();
         }
-        String name = e.state().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        String name = e.state().toLowerCase(Locale.ROOT).replace('_', ' ');
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
@@ -184,8 +221,8 @@ public class RosterScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = left();
-        int rowsTop = top() + 22;
-        if (button == 0 && mouseX >= x + 6 && mouseX < x + WIDTH - 6 && mouseY >= rowsTop - 1 && mouseY < rowsTop + VISIBLE_ROWS * ROW) {
+        int rowsTop = top() + ROWS_Y;
+        if (button == 0 && mouseX >= x + 10 && mouseX < x + WIDTH - 10 && mouseY >= rowsTop - 1 && mouseY < rowsTop + VISIBLE_ROWS * ROW) {
             int index = scroll + (int) ((mouseY - rowsTop) / ROW);
             if (index >= 0 && index < entries.size()) {
                 selected = index;
@@ -202,24 +239,5 @@ public class RosterScreen extends Screen {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    /** Every button on this screen is drawn in the same single colour; only the text dims when the button cannot be used. */
-    private static final class FlatButton extends Button {
-        private static final int FILL = 0xFF1F6F78;
-
-        FlatButton(int x, int y, int width, int height, Component message, OnPress onPress) {
-            super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), FILL);
-            if (isHoveredOrFocused() && active) {
-                g.renderOutline(getX(), getY(), getWidth(), getHeight(), TEXT);
-            }
-            Minecraft mc = Minecraft.getInstance();
-            g.drawCenteredString(mc.font, getMessage(), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, active ? TEXT : DIM);
-        }
     }
 }

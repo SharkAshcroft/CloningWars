@@ -21,6 +21,11 @@ public record RosterActionPayload(UUID cloneId, int action) implements CustomPac
     public static final int DROP_STACK = 6;
     public static final int OPEN_INVENTORY = 7;
     public static final int SWAP_HANDS = 8;
+    // while a clone's own screen (a chest, a crafting table...) is open: close it with the clone doing the tidying, throw the cursor stack, throw a slot's item.
+    // The numbers ride in the id: DROP_CARRIED uses its low half (0 = all, 1 = one), DROP_SLOT uses the high half for the menu slot and the low half the same way.
+    public static final int CLOSE_MENU = 9;
+    public static final int DROP_CARRIED = 10;
+    public static final int DROP_SLOT = 11;
 
     public static final Type<RosterActionPayload> TYPE = new Type<>(CloneWars.id("roster_action"));
     public static final StreamCodec<ByteBuf, RosterActionPayload> STREAM_CODEC = StreamCodec.composite(

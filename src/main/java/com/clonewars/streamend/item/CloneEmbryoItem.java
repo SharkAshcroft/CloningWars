@@ -16,9 +16,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 /**
- * A clone embryo: the finished output of manufacturing. It carries the template it was made from and does nothing until it is
- * put into an empty clone tank, which starts incubation. Stage 6's fabricator produces these; until then the
- * /clonewars clone embryo commands do.
+ * A clone embryo: it carries the template it was made from and does nothing until it is put into an empty clone tank (through a
+ * control panel), which starts incubation. The /clonewars clone embryo commands hand these out.
  */
 public class CloneEmbryoItem extends Item {
     public CloneEmbryoItem(Properties properties) {

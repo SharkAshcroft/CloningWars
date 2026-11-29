@@ -1,11 +1,15 @@
 package com.clonewars.streamend.client.screen;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
 
+import static com.clonewars.streamend.client.screen.CrtStyle.*;
+
 import com.clonewars.streamend.blockentity.CloneTankBlockEntity;
+import com.clonewars.streamend.client.screen.CrtStyle.CrtButton;
 import com.clonewars.streamend.entity.CloneEntity;
 import com.clonewars.streamend.menu.CloneTankMenu;
 import com.clonewars.streamend.menu.TankButton;
@@ -15,7 +19,6 @@ import com.clonewars.streamend.tank.TankPhase;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -25,27 +28,46 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * The clone tank's control panel. Dark laboratory colours, one accent colour for live data, and amber/red only for things that
- * need attention. Everything shown here comes from the server through the menu; the buttons only ask, the server decides.
+ * The clone tank screen, opened from the control panel. The lower half is the ordinary inventory layout (the same grey panel and slot
+ * grid as the E screen). The upper half is a CRT monitor: a dark teal tube with scanlines, a vignette, a slow rolling band and a
+ * blinking cursor, showing the clone, its health, growth and feed, with the controls as buttons on the monitor's lower bezel.
+ * Everything shown comes from the server through the menu; the buttons only ask, the server decides.
  */
 public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
-    private static final int BACKGROUND = 0xF0101820;
-    private static final int PANEL = 0xFF182430;
-    private static final int PANEL_EDGE = 0xFF2C4152;
-    private static final int ACCENT = 0xFF3FD0E0;
-    private static final int OK = 0xFF50D890;
-    private static final int WARN = 0xFFE0A030;
-    private static final int BAD = 0xFFE05050;
-    private static final int TEXT = 0xFFE6F0F5;
-    private static final int DIM = 0xFF8FA5B3;
-    private static final int BAR_BACK = 0xFF0B1118;
+    // ---- vanilla inventory look ----
+    private static final int V_FILL = 0xFFC6C6C6;
+    private static final int V_WHITE = 0xFFFFFFFF;
+    private static final int V_SHADOW = 0xFF555555;
+    private static final int V_BLACK = 0xFF000000;
+    private static final int V_SLOT = 0xFF8B8B8B;
+    private static final int V_SLOT_DARK = 0xFF373737;
+    private static final int V_LABEL = 0xFF404040;
 
-    private Button deploy;
-    private Button recall;
-    private Button recovery;
-    private Button setReturn;
-    private Button cancel;
-    private Button adopt;
+    // ---- layout (relative to the top-left corner of the screen) ----
+    private static final int CHASSIS_X = 5;
+    private static final int CHASSIS_Y = 5;
+    private static final int CHASSIS_W = 166;
+    private static final int CHASSIS_H = 143;
+    private static final int SCREEN_X = 10;
+    private static final int SCREEN_Y = 10;
+    private static final int SCREEN_W = 156;
+    private static final int SCREEN_H = 104;
+    private static final int PORTRAIT_X = 14;
+    private static final int PORTRAIT_Y = 28;
+    private static final int PORTRAIT_W = 50;
+    private static final int PORTRAIT_H = 58;
+    private static final int COL_X = 70;
+    private static final int COL_W = 92;
+    private static final int ROW_1 = 118;
+    private static final int ROW_2 = 132;
+    private static final int BUTTON_H = 12;
+
+    private CrtButton deploy;
+    private CrtButton recall;
+    private CrtButton recovery;
+    private CrtButton setReturn;
+    private CrtButton cancel;
+    private CrtButton adopt;
 
     @Nullable
     private CloneEntity preview;
@@ -54,27 +76,25 @@ public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
 
     public CloneTankScreen(CloneTankMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        this.imageWidth = 230;
-        this.imageHeight = 246;
+        this.imageWidth = 176;
+        this.imageHeight = 248;
     }
 
     @Override
     protected void init() {
         super.init();
-        deploy = addButton(TankButton.DEPLOY, 92, 100, 62, "deploy");
-        recall = addButton(TankButton.RECALL, 158, 100, 62, "recall");
-        recovery = addButton(TankButton.TOGGLE_RECOVERY, 92, 120, 62, "recovery_on");
-        setReturn = addButton(TankButton.SET_RETURN, 158, 120, 62, "set_return");
-        cancel = addButton(TankButton.CANCEL_INCUBATION, 92, 140, 128, "cancel");
-        adopt = addButton(TankButton.ADOPT, 92, 140, 128, "adopt");
+        deploy = addButton(TankButton.DEPLOY, 10, ROW_1, 50, "deploy");
+        recall = addButton(TankButton.RECALL, 63, ROW_1, 50, "recall");
+        recovery = addButton(TankButton.TOGGLE_RECOVERY, 116, ROW_1, 50, "recovery_on");
+        setReturn = addButton(TankButton.SET_RETURN, 10, ROW_2, 50, "set_return");
+        cancel = addButton(TankButton.CANCEL_INCUBATION, 63, ROW_2, 103, "cancel");
+        adopt = addButton(TankButton.ADOPT, 63, ROW_2, 103, "adopt");
         updateButtons();
     }
 
-    private Button addButton(TankButton id, int x, int y, int width, String key) {
-        Button button = Button.builder(Component.translatable("gui.clonewars.tank." + key), b -> press(id))
-                .bounds(leftPos + x, topPos + y, width, 16)
-                .tooltip(Tooltip.create(Component.translatable("gui.clonewars.tank." + key + ".tooltip")))
-                .build();
+    private CrtButton addButton(TankButton id, int x, int y, int width, String key) {
+        CrtButton button = new CrtButton(leftPos + x, topPos + y, width, BUTTON_H, Component.translatable("gui.clonewars.tank." + key), b -> press(id));
+        button.setTooltip(Tooltip.create(Component.translatable("gui.clonewars.tank." + key + ".tooltip")));
         return addRenderableWidget(button);
     }
 
@@ -111,44 +131,65 @@ public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
         }
     }
 
-    // ---- drawing ----
+    // ---- drawing: panel, monitor, slots ----
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
-        g.fill(x, y, x + imageWidth, y + imageHeight, BACKGROUND);
-        g.renderOutline(x, y, imageWidth, imageHeight, PANEL_EDGE);
-        g.fill(x, y, x + imageWidth, y + 18, PANEL);
-        g.fill(x, y + 18, x + imageWidth, y + 19, ACCENT);
+        vanillaPanel(g, x, y, imageWidth, imageHeight);
+        chassis(g, x + CHASSIS_X, y + CHASSIS_Y, CHASSIS_W, CHASSIS_H);
+
+        // the tube, in a dark bezel, with rounded corners
+        tube(g, x + SCREEN_X, y + SCREEN_Y, SCREEN_W, SCREEN_H);
+        g.fill(x + SCREEN_X + 2, y + SCREEN_Y + 14, x + SCREEN_X + SCREEN_W - 2, y + SCREEN_Y + 15, GRID);   // under the header line
+        g.fill(x + SCREEN_X + 2, y + 93, x + SCREEN_X + SCREEN_W - 2, y + 94, GRID);                        // above the message lines
+
+        TankPhase phase = menu.phase();
 
         // portrait
-        g.fill(x + 10, y + 24, x + 84, y + 110, BAR_BACK);
-        g.renderOutline(x + 10, y + 24, 74, 86, PANEL_EDGE);
-        // hint box under the portrait: wrapped text lives here, clear of the buttons on the right
-        g.fill(x + 8, y + 113, x + 88, y + 152, PANEL);                 // ends above the "Inventory" title (y 154)
-        g.renderOutline(x + 8, y + 113, 80, 39, PANEL_EDGE);
-        TankPhase phase = menu.phase();
+        int px = x + PORTRAIT_X;
+        int py = y + PORTRAIT_Y;
+        g.fill(px, py, px + PORTRAIT_W, py + PORTRAIT_H, TUBE_DEEP);
         CloneEntity entity = phase.occupied() ? previewEntity() : null;
         if (entity != null) {
-            int scale = phase == TankPhase.INCUBATING ? 18 + (int) (14 * menu.progressPermille() / 1000.0F) : 32;
-            InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 10, y + 24, x + 84, y + 110, scale, 0.0625F, mouseX, mouseY, entity);
+            int scale = phase == TankPhase.INCUBATING ? 12 + (int) (10 * menu.progressPermille() / 1000.0F) : 22;
+            InventoryScreen.renderEntityInInventoryFollowsMouse(g, px, py, px + PORTRAIT_W, py + PORTRAIT_H, scale, 0.0625F, mouseX, mouseY, entity);
+        } else {
+            noise(g, px, py, PORTRAIT_W, PORTRAIT_H, 70);
+        }
+        brackets(g, px - 1, py - 1, PORTRAIT_W + 2, PORTRAIT_H + 2);
+
+        // health, growth, feed
+        float max = menu.maxHealth();
+        float ratio = max <= 0 ? 0 : menu.health() / max;
+        segmentBar(g, x + COL_X, y + 47, COL_W, 6, ratio, ratio < 0.3F ? BAD : ratio < 0.6F ? WARN : OK);
+        segmentBar(g, x + COL_X, y + 66, COL_W, 6, phase == TankPhase.INCUBATING ? menu.progressPermille() / 1000.0F : phase.occupied() ? 1.0F : 0.0F,
+                menu.stalled() ? WARN : ACCENT);
+        segmentBar(g, x + COL_X, y + 85, 64, 6, menu.nutrientPermille() / 1000.0F, menu.nutrientPermille() == 0 && menu.stalled() ? WARN : ACCENT);
+
+        // the feed slot, framed like part of the monitor
+        int fx = x + CloneTankMenu.NUTRIENT_X - 1;
+        int fy = y + CloneTankMenu.NUTRIENT_Y - 1;
+        g.fill(fx, fy, fx + 18, fy + 18, TUBE_DEEP);
+        g.renderOutline(fx, fy, 18, 18, GRID);
+
+        // when there is no extra button on the lower bezel, show the monitor's badge and a power light
+        if (!cancel.visible && !adopt.visible) {
+            g.fill(x + 63, y + ROW_2, x + 166, y + ROW_2 + BUTTON_H, BEZEL);
+            g.drawString(font, "CW-CRT 9", x + 67, y + ROW_2 + 2, 0xFF5B6570, false);
+            g.fill(x + 155, y + ROW_2 + 4, x + 160, y + ROW_2 + 8, phase.occupied() ? OK : 0xFF2C4A3C);
         }
 
-        // health
-        float max = menu.maxHealth();
-        bar(g, x + 92, y + 50, 128, 8, max <= 0 ? 0 : menu.health() / max,
-                max > 0 && menu.health() / max < 0.3F ? BAD : OK);
-        // progress (incubation only; a finished or stored clone has nothing left to grow)
-        bar(g, x + 92, y + 66, 128, 8, phase == TankPhase.INCUBATING ? menu.progressPermille() / 1000.0F : phase.occupied() ? 1.0F : 0.0F,
-                menu.stalled() ? WARN : ACCENT);
-        // nutrient
-        bar(g, x + 92, y + 84, 98, 8, menu.nutrientPermille() / 1000.0F, menu.nutrientPermille() == 0 && menu.stalled() ? WARN : ACCENT);
-        // nutrient slot frame
-        g.renderOutline(x + CloneTankMenu.NUTRIENT_X - 1, y + CloneTankMenu.NUTRIENT_Y - 1, 18, 18, ACCENT);
-        // inventory area
-        g.fill(x + CloneTankMenu.INVENTORY_X - 2, y + CloneTankMenu.INVENTORY_Y - 2,
-                x + CloneTankMenu.INVENTORY_X + 164, y + CloneTankMenu.INVENTORY_Y + 78, PANEL);
+        // the inventory, laid out like the E screen
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                slotCell(g, x + CloneTankMenu.INVENTORY_X + col * 18, y + CloneTankMenu.INVENTORY_Y + row * 18);
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            slotCell(g, x + CloneTankMenu.INVENTORY_X + col * 18, y + CloneTankMenu.INVENTORY_Y + 58);
+        }
     }
 
     @Override
@@ -156,7 +197,7 @@ public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         renderTooltip(g, mouseX, mouseY);   // the hovered item slot's tooltip
         CloneTankBlockEntity tank = menu.getTank();
-        boolean overName = mouseX >= leftPos + 92 && mouseX < leftPos + 220 && mouseY >= topPos + 32 && mouseY < topPos + 41;
+        boolean overName = mouseX >= leftPos + COL_X && mouseX < leftPos + COL_X + COL_W && mouseY >= topPos + 28 && mouseY < topPos + 37;
         if (overName && tank != null && menu.phase().occupied()) {
             java.util.List<Component> lines = new java.util.ArrayList<>();
             lines.add(Component.translatable("gui.clonewars.tank.identity.id", tank.getViewCloneId().toString().substring(0, 8)));
@@ -176,55 +217,114 @@ public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
         }
     }
 
+    /** Text (relative to the screen's corner), drawn after the slots; the CRT effects go over it last. */
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         TankPhase phase = menu.phase();
         CloneTankBlockEntity tank = menu.getTank();
-        g.drawString(font, title, 10, 5, TEXT, false);
+        boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
 
-        // right column: every line is cut to the column width (128 px) so nothing can run into the panel edge
-        drawFit(g, Component.translatable(phase.translationKey()), 92, 23, 128, phase == TankPhase.EMPTY ? DIM : ACCENT);
-        String name = phase.occupied() && tank != null ? tank.getViewName() : "";
-        if (!name.isEmpty()) {
-            drawFit(g, Component.literal(name), 92, 32, 128, TEXT);   // 9px above the health label, so the two never touch
+        // header: title on the left, status light and word on the right
+        crt(g, fit(Component.literal(title.getString().toUpperCase(Locale.ROOT)), 80), SCREEN_X + 4, SCREEN_Y + 4, PHOS);
+        String status = Component.translatable(phase.translationKey()).getString().toUpperCase(Locale.ROOT);
+        int statusColor = switch (phase) {
+            case EMPTY -> PHOS_DIM;
+            case READY -> OK;
+            case STORED -> ACCENT;
+            default -> WARN;
+        };
+        int statusX = SCREEN_X + SCREEN_W - 4 - font.width(status);
+        boolean pulsing = phase == TankPhase.INCUBATING || phase == TankPhase.RECOVERING;
+        if (!pulsing || blink) {
+            g.fill(statusX - 8, SCREEN_Y + 5, statusX - 3, SCREEN_Y + 10, statusColor);
         }
+        crt(g, Language.getInstance().getVisualOrder(Component.literal(status)), statusX, SCREEN_Y + 4, statusColor);
+
+        // the clone
         if (phase.occupied()) {
-            drawFit(g, Component.translatable("gui.clonewars.tank.health", fmt(menu.health()), fmt(menu.maxHealth())), 92, 41, 128, DIM);
+            String name = tank != null ? tank.getViewName() : "";
+            crt(g, fit(Component.literal(name), COL_W), COL_X, 28, TEXT);
+            crt(g, fit(Component.translatable("gui.clonewars.tank.health", fmt(menu.health()), fmt(menu.maxHealth())), COL_W), COL_X, 38, PHOS_DIM);
+            Component growth = phase == TankPhase.INCUBATING
+                    ? Component.translatable("gui.clonewars.tank.incubation", menu.progressPermille() / 10, clock(menu.secondsLeft()))
+                    : Component.translatable("gui.clonewars.tank.growth_done");
+            crt(g, fit(growth, COL_W), COL_X, 57, PHOS_DIM);
+        } else {
+            crt(g, fit(Component.translatable("gui.clonewars.tank.no_clone"), COL_W), COL_X, 28, PHOS_DIM);
+            String noSignal = Component.translatable("gui.clonewars.tank.no_signal").getString();
+            g.drawString(font, noSignal, PORTRAIT_X + (PORTRAIT_W - font.width(noSignal)) / 2, PORTRAIT_Y + PORTRAIT_H / 2 - 4, PHOS_DIM, false);
         }
-        if (phase == TankPhase.INCUBATING) {
-            drawFit(g, Component.translatable("gui.clonewars.tank.incubation", menu.progressPermille() / 10, clock(menu.secondsLeft())), 92, 57, 128, DIM);
-        }
-        drawFit(g, Component.translatable("gui.clonewars.tank.nutrient", menu.nutrientPermille() / 10), 92, 75, 96, DIM);
+        crt(g, fit(Component.translatable("gui.clonewars.tank.nutrient", menu.nutrientPermille() / 10), 64), COL_X, 76, PHOS_DIM);
 
-        // one short sentence saying what the tank is doing or waiting for, wrapped inside its own box (80 px wide, 4 lines)
-        int used = drawWrapped(g, hint(phase), 11, 115, 76, 4, menu.stalled() ? WARN : DIM);
+        // message lines at the bottom of the tube, typed like a terminal, with a blinking cursor
+        Component first = Component.literal("> ").append(hint(phase));
+        List<FormattedCharSequence> lines = font.split(first, SCREEN_W - 8);
+        int shown = Math.min(2, lines.size());
+        int lastWidth = 0;
+        for (int i = 0; i < shown; i++) {
+            FormattedCharSequence line = lines.get(i);
+            if (i == 1 && lines.size() > 2) {
+                line = fit(first, SCREEN_W - 8);   // no room for a third line: never run past the tube
+            }
+            crt(g, line, SCREEN_X + 4, 96 + i * 9, menu.stalled() ? WARN : PHOS);
+            lastWidth = font.width(line);
+        }
         Component second = hint2(phase);
-        if (second != null && used <= 2) {
-            drawWrapped(g, second, 11, 115 + used * 9 + 2, 76, 4 - used, DIM);
+        if (second != null && shown == 1) {
+            crt(g, fit(second, SCREEN_W - 8), SCREEN_X + 4, 105, WARN);
+            shown = 2;
+            lastWidth = font.width(fit(second, SCREEN_W - 8));
         }
-        g.drawString(font, playerInventoryTitle, CloneTankMenu.INVENTORY_X, CloneTankMenu.INVENTORY_Y - 12, DIM, false);
+        if (blink) {
+            g.fill(SCREEN_X + 4 + lastWidth + 2, 96 + (shown - 1) * 9 + 6, SCREEN_X + 4 + lastWidth + 7, 96 + (shown - 1) * 9 + 8, PHOS);
+        }
+
+        CrtStyle.effects(g, SCREEN_X, SCREEN_Y, SCREEN_W, SCREEN_H);
+        g.drawString(font, playerInventoryTitle, CloneTankMenu.INVENTORY_X, CloneTankMenu.INVENTORY_Y - 12, V_LABEL, false);
     }
 
-    /** One line cut to {@code maxWidth} pixels. */
-    private void drawFit(GuiGraphics g, Component text, int x, int y, int maxWidth, int color) {
-        g.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(text, maxWidth)), x, y, color, false);
+    // ---- CRT effects ----
+
+    /** Text with a faint glow, like phosphor. */
+    private void crt(GuiGraphics g, FormattedCharSequence text, int x, int y, int color) {
+        CrtStyle.glow(g, font, text, x, y, color);
     }
 
-    /** Text wrapped to {@code width} pixels, at most {@code maxLines} lines; returns how many lines were drawn. */
-    private int drawWrapped(GuiGraphics g, Component text, int x, int y, int width, int maxLines, int color) {
-        List<FormattedCharSequence> lines = font.split(text, width);
-        int count = Math.min(lines.size(), Math.max(0, maxLines));
-        for (int i = 0; i < count; i++) {
-            g.drawString(font, lines.get(i), x, y + i * 9, color, false);
-        }
-        return count;
+    private FormattedCharSequence fit(Component text, int maxWidth) {
+        return Language.getInstance().getVisualOrder(font.substrByWidth(text, maxWidth));
     }
+
+    // ---- drawing: vanilla look ----
+
+    /** The ordinary grey container panel: black edge with cut corners, white highlight top and left, dark shadow bottom and right. */
+    private static void vanillaPanel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x + 1, y, x + w - 1, y + h, V_BLACK);
+        g.fill(x, y + 1, x + w, y + h - 1, V_BLACK);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, V_FILL);
+        g.fill(x + 1, y + 1, x + w - 3, y + 3, V_WHITE);
+        g.fill(x + 1, y + 1, x + 3, y + h - 3, V_WHITE);
+        g.fill(x + 3, y + h - 3, x + w - 1, y + h - 1, V_SHADOW);
+        g.fill(x + w - 3, y + 3, x + w - 1, y + h - 1, V_SHADOW);
+    }
+
+    /** One inventory slot background; {@code sx, sy} is where the item is drawn. */
+    private static void slotCell(GuiGraphics g, int sx, int sy) {
+        int x = sx - 1;
+        int y = sy - 1;
+        g.fill(x, y, x + 18, y + 18, V_SLOT);
+        g.fill(x, y, x + 17, y + 1, V_SLOT_DARK);
+        g.fill(x, y, x + 1, y + 17, V_SLOT_DARK);
+        g.fill(x + 1, y + 17, x + 18, y + 18, V_WHITE);
+        g.fill(x + 17, y + 1, x + 18, y + 18, V_WHITE);
+    }
+
+    // ---- text helpers ----
 
     private Component hint(TankPhase phase) {
         if (menu.stalled()) {
             return Component.translatable(phase == TankPhase.INCUBATING ? "gui.clonewars.tank.hint.needs_nutrient_incubating" : "gui.clonewars.tank.hint.needs_nutrient_recovery");
         }
-        return Component.translatable("gui.clonewars.tank.hint." + phase.name().toLowerCase(java.util.Locale.ROOT));
+        return Component.translatable("gui.clonewars.tank.hint." + phase.name().toLowerCase(Locale.ROOT));
     }
 
     @Nullable
@@ -232,21 +332,12 @@ public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
         return phase == TankPhase.EMPTY && menu.unhousedCount() > 0 ? Component.translatable("gui.clonewars.tank.hint.unhoused") : null;
     }
 
-    private static void bar(GuiGraphics g, int x, int y, int width, int height, float fraction, int color) {
-        g.fill(x, y, x + width, y + height, BAR_BACK);
-        int filled = Math.round((width - 2) * Math.max(0.0F, Math.min(1.0F, fraction)));
-        if (filled > 0) {
-            g.fill(x + 1, y + 1, x + 1 + filled, y + height - 1, color);
-        }
-        g.renderOutline(x, y, width, height, PANEL_EDGE);
-    }
-
     private static String fmt(float value) {
-        return value == Math.floor(value) ? Integer.toString((int) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
+        return value == Math.floor(value) ? Integer.toString((int) value) : String.format(Locale.ROOT, "%.1f", value);
     }
 
     private static String clock(int seconds) {
-        return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+        return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
     /** A throw-away clone body used only to draw the portrait; it is never added to the world. */
@@ -270,5 +361,4 @@ public class CloneTankScreen extends AbstractContainerScreen<CloneTankMenu> {
         }
         return preview;
     }
-
 }

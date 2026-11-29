@@ -24,6 +24,18 @@ import com.clonewars.streamend.network.RosterPayload;
 import com.clonewars.streamend.registry.ModItems;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.phys.Vec3;
+import com.clonewars.streamend.menu.CloneInventoryMenu;
+import com.clonewars.streamend.menu.CloneSlotSwap;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -41,6 +53,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class RemoteControl {
     private static final int STALE_INPUT_TICKS = 10;
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    private static final ResourceLocation REACH_ID = CloneWars.id("remote_reach");
 
     private static final class Session {
         final UUID cloneId;
@@ -51,6 +64,8 @@ public final class RemoteControl {
         int lastInputTick;
         int selected;
         java.util.List<ItemStack> lastSent = new ArrayList<>();
+        long reachUntil;
+        Vec3 menuAnchor;
 
         Session(UUID cloneId, CloneState before, float lastHealth, int tick) {
             this.cloneId = cloneId;
@@ -121,10 +136,11 @@ public final class RemoteControl {
             return;
         }
         if (action == RosterActionPayload.OPEN_INVENTORY || action == RosterActionPayload.DROP_ONE || action == RosterActionPayload.DROP_STACK
-                || action == RosterActionPayload.SWAP_HANDS) {
+                || action == RosterActionPayload.SWAP_HANDS || action == RosterActionPayload.CLOSE_MENU || action == RosterActionPayload.DROP_CARRIED
+                || action == RosterActionPayload.DROP_SLOT) {
             Session session = SESSIONS.get(player.getUUID());
             if (session != null) {   // only meaningful while controlling: these are the player's own keys, done by the clone
-                CloneManager.loadedBody(server, session.cloneId).ifPresent(clone -> playerKey(player, clone, action));
+                CloneManager.loadedBody(server, session.cloneId).ifPresent(clone -> playerKey(player, clone, action, cloneId));
             }
             return;
         }
@@ -147,9 +163,41 @@ public final class RemoteControl {
     }
 
     /** Q, Ctrl+Q, F and E while controlling: the clone drops what it holds, swaps its hands, or opens its own inventory. */
-    private static void playerKey(ServerPlayer player, CloneEntity clone, int action) {
+    private static void playerKey(ServerPlayer player, CloneEntity clone, int action, UUID data) {
         switch (action) {
-            case RosterActionPayload.OPEN_INVENTORY -> clone.openInventory(player);
+            case RosterActionPayload.OPEN_INVENTORY -> {
+                if (player.containerMenu == player.inventoryMenu) {   // not on top of a chest that is already open
+                    clone.openInventory(player);
+                }
+            }
+            case RosterActionPayload.CLOSE_MENU -> closeForeignMenu(player, clone);
+            case RosterActionPayload.DROP_CARRIED -> {
+                AbstractContainerMenu menu = player.containerMenu;
+                ItemStack carried = menu.getCarried();
+                if (menu != player.inventoryMenu && !(menu instanceof CloneInventoryMenu) && !carried.isEmpty()) {
+                    ItemStack out;
+                    if (data.getLeastSignificantBits() == 0L) {
+                        out = carried.copy();
+                        menu.setCarried(ItemStack.EMPTY);
+                    } else {
+                        out = carried.split(1);
+                    }
+                    clone.throwItem(out);
+                    clone.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                }
+            }
+            case RosterActionPayload.DROP_SLOT -> {
+                AbstractContainerMenu menu = player.containerMenu;
+                int index = (int) data.getMostSignificantBits();
+                if (menu != player.inventoryMenu && !(menu instanceof CloneInventoryMenu) && index >= 0 && index < menu.slots.size()) {
+                    Slot slot = menu.slots.get(index);
+                    if (slot.hasItem() && slot.mayPickup(player)) {
+                        int count = data.getLeastSignificantBits() == 0L ? 1 : slot.getItem().getCount();
+                        clone.throwItem(slot.remove(count));
+                        clone.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    }
+                }
+            }
             case RosterActionPayload.DROP_ONE, RosterActionPayload.DROP_STACK -> {
                 ItemStack held = clone.getMainHandItem();
                 if (!held.isEmpty()) {
@@ -246,9 +294,15 @@ public final class RemoteControl {
         if (record.isPresent() && record.get().state == CloneState.REMOTE_CONTROLLED) {
             registry.transition(session.cloneId, session.before);
         }
-        CloneManager.loadedBody(server, session.cloneId).ifPresent(clone -> clone.setRemoteControlled(false));
         ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+        CloneManager.loadedBody(server, session.cloneId).ifPresent(clone -> {
+            if (player != null) {
+                closeForeignMenu(player, clone);
+            }
+            clone.setRemoteControlled(false);
+        });
         if (player != null) {
+            setReach(player, 0.0);
             PacketDistributor.sendToPlayer(player, new RemoteStatePayload(-1, "", 0, false));
             if (reasonKey != null) {
                 player.displayClientMessage(Component.translatable(reasonKey), true);
@@ -315,6 +369,13 @@ public final class RemoteControl {
                 }
                 session.applied = use;
                 clone.setRemoteInput(use);
+                boolean foreign = player.containerMenu != player.inventoryMenu && !(player.containerMenu instanceof CloneInventoryMenu);
+                if (foreign && session.menuAnchor != null && clone.position().distanceToSqr(session.menuAnchor) > 100.0) {
+                    closeForeignMenu(player, clone);   // it walked away from the chest: like a player, the screen closes
+                    foreign = false;
+                }
+                boolean leased = server.getTickCount() < session.reachUntil;
+                setReach(player, foreign || leased ? Math.min(59.0, player.distanceTo(clone) + 3.0) : 0.0);
                 syncHotbar(player, session, clone, false);
             }
         }
@@ -402,6 +463,81 @@ public final class RemoteControl {
     public static boolean controls(UUID playerId, CloneEntity clone) {
         Session session = SESSIONS.get(playerId);
         return session != null && clone.getCloneId().map(session.cloneId::equals).orElse(false);
+    }
+
+    // ---- screens the clone opens (chests, crafting tables, furnaces, horses...): the controller sees them, the clone's items fill them ----
+
+    /** Called by the {@link CloneActor} right after the game opened a screen for the controller on the clone's behalf. */
+    public static void onMenuOpened(ServerPlayer owner, CloneEntity clone) {
+        Session session = SESSIONS.get(owner.getUUID());
+        AbstractContainerMenu menu = owner.containerMenu;
+        if (session == null || menu == owner.inventoryMenu || menu instanceof CloneInventoryMenu) {
+            return;
+        }
+        session.menuAnchor = clone.position();
+        setReach(owner, Math.min(59.0, owner.distanceTo(clone) + 3.0));   // so the screen is still valid from where the controller's body stands
+        CloneSlotSwap.replace(menu, owner.getInventory(), new CloneSlotSwap.View(clone));   // the clone's inventory where a player's would be
+        menu.broadcastChanges();
+    }
+
+    /** Keeps the controller within "reach" of what the clone is editing (a sign, a book) for a while. */
+    public static void extendReach(ServerPlayer owner, int ticks) {
+        Session session = SESSIONS.get(owner.getUUID());
+        if (session != null) {
+            session.reachUntil = owner.server.getTickCount() + ticks;
+            setReach(owner, 59.0);
+        }
+    }
+
+    /**
+     * The game checks the distance from the controller's own body to the block or entity a screen belongs to, and the clone is somewhere else. While a
+     * screen of the clone's is open, the controller's reach is lengthened by as much as it takes (the game allows up to 64 blocks); 0 puts it back.
+     */
+    private static void setReach(ServerPlayer player, double extra) {
+        AttributeInstance block = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+        AttributeInstance entity = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+        if (extra <= 0.0) {
+            if (block != null) {
+                block.removeModifier(REACH_ID);
+            }
+            if (entity != null) {
+                entity.removeModifier(REACH_ID);
+            }
+            return;
+        }
+        if (block != null) {
+            block.addOrUpdateTransientModifier(new AttributeModifier(REACH_ID, extra, AttributeModifier.Operation.ADD_VALUE));
+        }
+        if (entity != null) {
+            entity.addOrUpdateTransientModifier(new AttributeModifier(REACH_ID, extra, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    /**
+     * Closes one of the clone's screens the way the game does, but with the clone doing the tidying: what is on the cursor or left in a crafting grid
+     * goes back into the clone's inventory (or is thrown from the clone), not into the controller's pockets.
+     */
+    public static void closeForeignMenu(ServerPlayer owner, CloneEntity clone) {
+        AbstractContainerMenu menu = owner.containerMenu;
+        if (menu == owner.inventoryMenu) {
+            return;
+        }
+        CloneActor actor = clone.remoteActor();
+        if (menu instanceof CloneInventoryMenu || actor == null) {
+            owner.closeContainer();
+            return;
+        }
+        actor.syncIn();
+        try {
+            menu.removed(actor);
+        } finally {
+            actor.syncOut();
+        }
+        owner.inventoryMenu.transferState(menu);
+        NeoForge.EVENT_BUS.post(new PlayerContainerEvent.Close(owner, menu));
+        owner.containerMenu = owner.inventoryMenu;
+        owner.connection.send(new ClientboundContainerClosePacket(menu.containerId));
+        setReach(owner, 0.0);
     }
 
     // ---- clean-up of stale state ----

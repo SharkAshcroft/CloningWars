@@ -2,9 +2,12 @@
  "parent": "minecraft:block/block",
  "textures": {
   "front": "clonewars:block/control_panel_front",
+  "deck": "clonewars:block/control_panel_deck",
+  "bezel": "clonewars:block/control_panel_bezel",
+  "glass": "clonewars:block/control_panel_glass",
+  "vent": "clonewars:block/control_panel_vent",
   "side": "clonewars:block/lab_metal",
   "top": "clonewars:block/lab_metal_dark",
-  "screen": "clonewars:block/control_panel_screen",
   "particle": "clonewars:block/lab_metal"
  },
  "elements": [
@@ -16,62 +19,119 @@
    ],
    "to": [
     16,
-    8.0,
+    6.0,
     16
    ],
    "faces": {
     "north": {
+     "texture": "#front",
      "uv": [
       0,
       0,
       16,
-      16
-     ],
-     "texture": "#front"
+      12
+     ]
     },
     "east": {
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ],
      "texture": "#side"
     },
     "south": {
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ],
      "texture": "#side"
     },
     "west": {
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ],
      "texture": "#side"
     },
     "up": {
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ],
      "texture": "#top"
     },
     "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6.0,
+    0
+   ],
+   "to": [
+    16,
+    7.0,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#side"
+    },
+    "east": {
+     "texture": "#side"
+    },
+    "west": {
+     "texture": "#side"
+    },
+    "up": {
+     "texture": "#deck",
      "uv": [
       0,
       0,
       16,
-      16
-     ],
+      13
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    6.0,
+    13
+   ],
+   "to": [
+    16,
+    7.5,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#top"
+    },
+    "east": {
+     "texture": "#top"
+    },
+    "south": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    7.0,
+    5
+   ],
+   "to": [
+    12,
+    8.0,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#top"
+    },
+    "east": {
+     "texture": "#top"
+    },
+    "south": {
+     "texture": "#top"
+    },
+    "west": {
      "texture": "#top"
     }
    }
@@ -80,66 +140,162 @@
    "from": [
     0,
     8.0,
-    6
+    4
    ],
    "to": [
     16,
     15.5,
-    16
+    6
    ],
    "faces": {
     "north": {
+     "texture": "#bezel",
      "uv": [
       0,
       0,
       16,
       15
-     ],
-     "texture": "#screen"
+     ]
     },
     "east": {
-     "uv": [
-      0,
-      0,
-      10,
-      15
-     ],
      "texture": "#side"
     },
     "south": {
-     "uv": [
-      0,
-      0,
-      16,
-      15
-     ],
      "texture": "#side"
     },
     "west": {
-     "uv": [
-      0,
-      0,
-      10,
-      15
-     ],
      "texture": "#side"
     },
     "up": {
-     "uv": [
-      0,
-      0,
-      16,
-      10
-     ],
      "texture": "#top"
     },
     "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    8.25,
+    6
+   ],
+   "to": [
+    15.5,
+    15.25,
+    9
+   ],
+   "faces": {
+    "east": {
+     "texture": "#side"
+    },
+    "west": {
+     "texture": "#side"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    9.0,
+    9
+   ],
+   "to": [
+    14,
+    14.5,
+    14
+   ],
+   "faces": {
+    "east": {
+     "texture": "#top"
+    },
+    "south": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    10.0,
+    14
+   ],
+   "to": [
+    12,
+    13.5,
+    16
+   ],
+   "faces": {
+    "south": {
+     "texture": "#vent",
      "uv": [
       0,
       0,
       16,
-      10
+      16
+     ]
+    },
+    "east": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
+     "texture": "#top"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    9.5,
+    3.4
+   ],
+   "to": [
+    14,
+    14.75,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass",
+     "uv": [
+      0,
+      0,
+      16,
+      16
      ],
+     "light_emission": 12
+    },
+    "east": {
+     "texture": "#top"
+    },
+    "west": {
+     "texture": "#top"
+    },
+    "up": {
+     "texture": "#top"
+    },
+    "down": {
      "texture": "#top"
     }
    }

@@ -40,6 +40,8 @@ public class CloneWarsClient {
         NeoForge.EVENT_BUS.addListener(RemoteClient::onMovementInput);
         NeoForge.EVENT_BUS.addListener(RemoteClient::onInteraction);
         NeoForge.EVENT_BUS.addListener(RemoteClient::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(RemoteClient::onScreenKey);
+        NeoForge.EVENT_BUS.addListener(RemoteClient::onScreenMouse);
         NeoForge.EVENT_BUS.addListener(RemoteClient::onClientTickPre);
         NeoForge.EVENT_BUS.addListener(RemoteClient::onScroll);
         NeoForge.EVENT_BUS.addListener(RemoteClient::onRenderArm);

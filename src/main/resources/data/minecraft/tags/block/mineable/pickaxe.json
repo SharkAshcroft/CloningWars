@@ -1,9 +1,7 @@
 {
- "replace": false,
- "values": [
-  "clonewars:dna_sequencer",
-  "clonewars:clone_fabricator",
-  "clonewars:clone_tank",
-  "clonewars:control_panel"
- ]
+  "replace": false,
+  "values": [
+    "clonewars:clone_tank",
+    "clonewars:control_panel"
+  ]
 }

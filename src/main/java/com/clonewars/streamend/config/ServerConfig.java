@@ -12,16 +12,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ServerConfig {
     private static final ModConfigSpec.Builder B = new ModConfigSpec.Builder();
 
-    // --- Laboratory timings (ticks, 20 ticks = 1 second) ---
-    public static final ModConfigSpec.IntValue MANUFACTURING_TICKS = B
-            .comment("(Not used until Stage 6.) Time the Clone Fabricator needs to build one clone shell, in ticks.")
-            .defineInRange("manufacturingTicks", 1200, 20, 1_728_000);
+    // --- Tank timings (ticks, 20 ticks = 1 second) ---
     public static final ModConfigSpec.IntValue INCUBATION_TICKS = B
             .comment("Time an embryo needs to mature in a tank, in ticks (1200 = one minute).")
             .defineInRange("incubationTicks", 2400, 20, 1_728_000);
-    public static final ModConfigSpec.IntValue SEQUENCING_TICKS = B
-            .comment("(Not used until Stage 6.) Time the DNA Sequencer needs to process one sample, in ticks.")
-            .defineInRange("sequencingTicks", 600, 20, 1_728_000);
     public static final ModConfigSpec.DoubleValue TANK_RECOVERY_HP_PER_SECOND = B
             .comment("Health a stored clone regains per second while recovering in a tank that has nutrient.")
             .defineInRange("tankRecoveryHealthPerSecond", 1.0, 0.0, 100.0);

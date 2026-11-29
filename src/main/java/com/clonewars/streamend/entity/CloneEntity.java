@@ -35,6 +35,9 @@ import com.clonewars.streamend.entity.ai.ReturnHomeGoal;
 import com.clonewars.streamend.entity.ai.StayGoal;
 import com.clonewars.streamend.entity.ai.WanderGoal;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.food.FoodProperties;
+import com.clonewars.streamend.remote.CloneActor;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import com.clonewars.streamend.clone.CloneManager;
@@ -89,10 +92,10 @@ import net.minecraft.world.phys.AABB;
 /**
  * A player-like NPC (not a Player). Its identity (cloneId), owner and skin are separate things: several clones
  * can share one skin, and changing the skin never touches identity, inventory, equipment or health.
- * Stage 2 gives it identity, ownership, skin, a 27-slot inventory and persistence; behaviour comes in Stage 4.
+ * Stage 2 gives it identity, ownership, skin, a 36-slot inventory and persistence; behaviour comes in Stage 4.
  */
 public class CloneEntity extends PathfinderMob {
-    public static final int INVENTORY_SIZE = 27;
+    public static final int INVENTORY_SIZE = 36;   // a player's: nine hotbar slots, then three rows of nine
 
     private static final EntityDataAccessor<Optional<UUID>> DATA_CLONE_ID =
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.OPTIONAL_UUID);
@@ -252,6 +255,22 @@ public class CloneEntity extends PathfinderMob {
 
     public boolean isRemoteControlled() {
         return remoteControlled;
+    }
+
+    /** The stand-in the game's own code acts through while this clone is driven (null until the first action, and when nobody drives it). */
+    @Nullable
+    public CloneActor remoteActor() {
+        return remoteState.actor();
+    }
+
+    /** Food heals a driven clone: it has no hunger bar, so what a player's meal would restore over time is given at once. */
+    @Override
+    protected void completeUsingItem() {
+        FoodProperties food = remoteControlled && !level().isClientSide ? getUseItem().get(DataComponents.FOOD) : null;
+        super.completeUsingItem();
+        if (food != null) {
+            heal(food.nutrition());
+        }
     }
 
     public void setRemoteInput(RemoteInput input) {

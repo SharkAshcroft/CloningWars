@@ -24,10 +24,6 @@ public final class ModBlocks {
                 .requiresCorrectToolForDrops();
     }
 
-    public static final DeferredBlock<Block> DNA_SEQUENCER =
-            BLOCKS.registerSimpleBlock("dna_sequencer", lab());
-    public static final DeferredBlock<Block> CLONE_FABRICATOR =
-            BLOCKS.registerSimpleBlock("clone_fabricator", lab());
     /** Not pushable by pistons and explosion-proof: tearing one part off would collapse the multiblock and lose the item. */
     public static final DeferredBlock<CloneTankBlock> CLONE_TANK =
             BLOCKS.registerBlock("clone_tank", CloneTankBlock::new,
